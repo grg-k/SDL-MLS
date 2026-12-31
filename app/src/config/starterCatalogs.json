@@ -1,0 +1,11 @@
+{
+  "inventoryCategories": [["Cuisine", "Kitchen"], ["Nettoyage", "Cleaning"], ["Terrain et camp", "Field and camp"], ["Bureau et bricolage", "Office and craft"], ["Premiers secours", "First aid"]],
+  "absenceReasons": [["École", "School"], ["Maladie", "Illness"], ["Famille", "Family"], ["Voyage", "Travel"], ["Examens", "Exams"], ["Autre", "Other"]],
+  "eventTypes": [["Réunion", "Meeting"], ["Sortie", "Outing"], ["Camp", "Camp"], ["Conseil des chefs", "Leaders’ council"]],
+  "milestones": [["Promesse", "Promesse"], ["1ère Étoile", "1ère Étoile"], ["2ème Étoile", "2ème Étoile"], ["Seconde Classe", "Seconde Classe"], ["Première Classe", "Première Classe"], ["Adhésion", "Adhésion"], ["Veille", "Veille"], ["Départ", "Départ"]],
+  "activityCategories": [],
+  "expenseCategories": [["Transport", "Transport"], ["Hébergement", "Accommodation"], ["Nourriture", "Food"], ["Matériel", "Equipment"], ["Activités", "Activities"], ["Divers", "Other"]],
+  "programmeTypes": [["Jeu", "Game"], ["Atelier", "Workshop"], ["Veillée", "Campfire"], ["Cérémonie", "Ceremony"], ["Repas", "Meal"], ["Déplacement", "Travel"], ["Temps libre", "Free time"]],
+  "mealTypes": [],
+  "badges": [["BDC", "BDC"], ["Secouriste", "Secouriste"], ["Artisan de Paix", "Artisan de Paix"], ["Planète Bleue", "Planète Bleue"]]
+}

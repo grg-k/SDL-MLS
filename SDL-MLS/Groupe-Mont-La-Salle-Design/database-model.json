@@ -1,0 +1,55 @@
+{
+  "database": "Firebase Cloud Firestore",
+  "status": "design-only; no collections or rules deployed",
+  "conventions": {
+    "groupId": "one fixed group identifier in trusted configuration",
+    "ids": "stable opaque document IDs; member IDs never change on transfer",
+    "timestamps": "Firestore timestamps in implementation; createdAt, updatedAt, createdBy, updatedBy where relevant",
+    "archive": "active/archived status; do not discard historical records",
+    "scope": "historical snapshots are immutable; read/write access determined by trusted assignments; queries must conform to rules",
+    "currency": "USD cents and LBP whole pounds, independent ledgers"
+  },
+  "collections": [
+    {"path":"users/{uid}","fields":{"displayName":"string","email":"string","language":"fr|en","status":"pending|active|disabled"},"access":"own limited profile; cannot set approval status/role from own client"},
+    {"path":"platformAccess/{uid}","fields":{"role":"platformOwner","enabled":"boolean"},"access":"out-of-band protected bootstrap/recovery; no ordinary client grants ownership"},
+    {"path":"groups/{groupId}/access/{uid}","fields":{"role":"groupLeader|unitLeader|subUnitLeader","unitIds":"string[]","subUnitIds":"string[]","enabled":"boolean"},"access":"platform owner or group leader with permitted operational assignment changes only"},
+    {"path":"groups/{groupId}/units/{unitId}","fields":{"name":"string","type":"meute|troupe|clan|catalogId","order":"integer","active":"boolean"},"access":"group admin/platform owner manage; assigned leaders read"},
+    {"path":"groups/{groupId}/subUnits/{subUnitId}","fields":{"unitId":"string","name":"string","type":"sizaine|patrouille|equipe|catalogId","order":"integer","active":"boolean"},"access":"scope by unit/sub-unit"},
+    {"path":"groups/{groupId}/members/{memberId}","fields":{"firstName":"string","lastName":"string","unitId":"string","subUnitId":"string|null","active":"boolean","joinedAt":"timestamp|null","archivedAt":"timestamp|null"},"access":"scope by assigned unit/sub-unit, expose only minimum roster fields to sub-unit leaders; stable ID"},
+    {"path":"groups/{groupId}/memberDetails/{memberId}","fields":{"unitId":"string","subUnitId":"string|null","leaderNotes":"optional concise string"},"access":"platform owner, group leader, authorized unit leader; no sensitive medical data"},
+    {"path":"groups/{groupId}/memberTransfers/{transferId}","fields":{"memberId":"string","fromUnitId":"string","fromSubUnitId":"string|null","toUnitId":"string","toSubUnitId":"string|null","date":"timestamp","actorUid":"string"},"access":"authorized scoped admins; history immutable"},
+    {"path":"groups/{groupId}/sessions/{sessionId}","fields":{"title":"string","date":"timestamp","type":"meeting|event","eventId":"string|null","unitId":"string","subUnitId":"string|null","state":"draft|finalized"},"access":"assigned unit or explicitly scoped sub-unit; event may have separate sessions per unit"},
+    {"path":"groups/{groupId}/sessions/{sessionId}/records/{memberId}","fields":{"memberId":"string","unitIdSnapshot":"string","subUnitIdSnapshot":"string|null","status":"unmarked|present|absent|late|excused","reasonId":"string|null","note":"optional concise string","recordedAt":"timestamp","actorUid":"string"},"access":"validate membership and session/sub-unit scope; one member per session"},
+    {"path":"groups/{groupId}/inventory/{itemId}","fields":{"name":"string","categoryId":"string","ownership":"shared|unit","unitId":"string|null","total":"integer","available":"integer","minStock":"integer","condition":"good|damaged|needsReplacement","location":"string","expiryDate":"timestamp|null","active":"boolean"},"access":"shared visibility per role; owners/admin manage; basic check docs separate"},
+    {"path":"groups/{groupId}/inventory/{itemId}/loans/{loanId}","fields":{"borrowerUnitId":"string","borrowerUid":"string","quantityOut":"positive integer","quantityReturned":"nonnegative integer","checkoutAt":"timestamp","expectedReturnAt":"timestamp|null","returnedAt":"timestamp|null","returnCondition":"good|damaged|needsReplacement|null","state":"open|partial|closed"},"access":"authorized writes in consistent transaction with item; total >= available >= 0"},
+    {"path":"groups/{groupId}/inventory/{itemId}/checks/{checkId}","fields":{"checkedBy":"uid","unitId":"string","condition":"good|damaged|needsReplacement","countedQty":"integer","date":"timestamp","note":"string|null"},"access":"scoped sub-unit leader may add check, not change stock"},
+    {"path":"groups/{groupId}/events/{eventId}","fields":{"title":"string","eventTypeId":"string","startAt":"timestamp","endAt":"timestamp","scope":"group|units","unitIds":"string[]","capacity":"integer|null","location":"string","state":"draft|open|closed|archived"},"access":"group leader or assigned event unit; no unscoped member information"},
+    {"path":"groups/{groupId}/events/{eventId}/registrations/{memberId}","fields":{"memberId":"string","unitIdSnapshot":"string","subUnitIdSnapshot":"string|null","status":"registered|waitlisted|cancelled","registeredAt":"timestamp"},"access":"group/unit scope; one member per event; limited attendance view"},
+    {"path":"groups/{groupId}/events/{eventId}/privateRegistration/{memberId}","fields":{"unitIdSnapshot":"string","consent":"pending|received|declined","consentCheckedAt":"timestamp|null","duesUsdCents":"integer","duesLbp":"integer"},"access":"platform owner/group leader/assigned unit leader only; separately protected from registration and CP views"},
+    {"path":"groups/{groupId}/events/{eventId}/privateRegistration/{memberId}/payments/{paymentId}","fields":{"currency":"USD|LBP","amountMinor":"positive integer","kind":"payment|refund","recordedAt":"timestamp","actorUid":"string","reference":"optional internal note"},"access":"same restricted scope; totals per currency, no inferred exchange rate"},
+    {"path":"groups/{groupId}/progression/{recordId}","fields":{"memberId":"string","unitIdSnapshot":"string","subUnitIdSnapshot":"string|null","catalogId":"string","type":"milestone|badge|BDC","status":"inProgress|awarded","awardDate":"timestamp|null","awardedBy":"uid|null"},"access":"authorized unit/group leader or owner; CP no award writes"},
+    {"path":"groups/{groupId}/catalogs/{catalogId}/entries/{entryId}","fields":{"label":{"fr":"string","en":"string"},"applicableUnitTypes":"string[]","order":"integer","active":"boolean"},"access":"group-scoped read; controlled admin write; preserve references"},
+    {"path":"platformConfig/current","fields":{"revisionId":"string","publicBrand":"approved non-sensitive fields only","publishedAt":"timestamp"},"access":"public brand read only if needed for sign-in; platformOwner writes validated schema"},
+    {"path":"platformConfigDrafts/{revisionId}","fields":{"schemaVersion":"integer","configuration":"allowlisted site-config.example.json shape","baseRevision":"string|null","updatedBy":"uid","updatedAt":"timestamp"},"access":"platformOwner only; validate allowed components and values"},
+    {"path":"platformConfigVersions/{revisionId}","fields":{"schemaVersion":"integer","configuration":"immutable approved config","publishedBy":"uid","publishedAt":"timestamp","previousRevision":"string|null"},"access":"approved users may read active safe config; versions private to platformOwner; rollback publishes new revision"},
+    {"path":"platformAssets/{assetId}","fields":{"kind":"static|smallRaster","pathOrData":"approved relative path or tightly capped raster payload","mime":"image/webp|image/png|image/jpeg","sizeBytes":"integer","alt":{"fr":"string","en":"string"},"width":"integer","height":"integer","active":"boolean","revision":"string"},"access":"platformOwner writes; only active non-sensitive branding assets readable by permitted audience; no SVG/HTML or member images"},
+    {"path":"groups/{groupId}/audit/{entryId}","fields":{"actorUid":"string","action":"allowlisted string","entityType":"string","entityId":"string","unitId":"string|null","timestamp":"timestamp","summary":"minimal non-sensitive string"},"access":"restricted read; append-only validated client records, not guaranteed tamper-proof server audit"}
+  ],
+  "suggestedIndexes": [
+    "members: unitId + active + lastName", "members: unitId + subUnitId + active + lastName",
+    "sessions: unitId + date", "sessions: unitId + subUnitId + date",
+    "inventory: ownership + unitId + active + categoryId",
+    "events: state + startAt", "progression: memberId + type + status",
+    "memberTransfers: memberId + date"
+  ],
+  "tests": [
+    "anonymous/pending/disabled cannot read operations",
+    "groupLeader cannot access /admin documents or grant platformOwner",
+    "unitLeader cannot read/write unrelated units or change scope",
+    "subUnitLeader cannot read private fee/consent docs or modify stock/progression",
+    "platformOwner bootstrap cannot be changed by ordinary client write",
+    "stock transaction rejects negative or over-return quantities",
+    "duplicate attendance/registration rejected and member transfer keeps stable ID",
+    "configuration draft/publish/rollback validates allowlisted schema and prevents arbitrary script injection"
+  ]
+}

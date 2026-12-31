@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "status": "draft",
+  "brand": {
+    "siteName": {"fr":"Groupe Mont La Salle","en":"Groupe Mont La Salle"},
+    "crestAssetId":"group-crest",
+    "wordmarkAssetId":"group-wordmark",
+    "affiliateAssetId":"scouts-du-liban"
+  },
+  "appearance": {
+    "themePreset":"brand-light",
+    "primary":"#064B83",
+    "positive":"#107E3F",
+    "accent":"#F7B600",
+    "negative":"#E51D25",
+    "sidebar":"blue",
+    "density":"comfortable",
+    "textScale":"normal",
+    "dashboardWidgets":[
+      {"id":"activeMembers","visible":true},
+      {"id":"attendanceRate","visible":true},
+      {"id":"inventoryAlerts","visible":true},
+      {"id":"eventRegistrations","visible":true},
+      {"id":"attendanceByUnit","visible":true},
+      {"id":"upcomingEvents","visible":true}
+    ]
+  },
+  "navigation":[
+    {"id":"dashboard","fr":"Tableau de bord","en":"Dashboard","visible":true},
+    {"id":"members","fr":"Membres","en":"Members","visible":true},
+    {"id":"attendance","fr":"Présences","en":"Attendance","visible":true},
+    {"id":"inventory","fr":"Intendance","en":"Inventory","visible":true},
+    {"id":"events","fr":"Camps et activités","en":"Camps & events","visible":true},
+    {"id":"progression","fr":"Progression","en":"Progression","visible":true},
+    {"id":"group","fr":"Gestion du groupe","en":"Group management","visible":true}
+  ],
+  "features":{"inventory":true,"attendance":true,"events":true,"progression":true,"csvExport":true,"pdfExport":true},
+  "assets":[
+    {"id":"group-crest","kind":"static","path":"/assets/group-crest.webp","alt":{"fr":"Emblème Groupe Mont La Salle","en":"Groupe Mont La Salle crest"}},
+    {"id":"group-wordmark","kind":"static","path":"/assets/group-wordmark.webp","alt":{"fr":"Groupe Mont La Salle","en":"Groupe Mont La Salle"}},
+    {"id":"scouts-du-liban","kind":"static","path":"/assets/scouts-du-liban.webp","alt":{"fr":"Les Scouts du Liban","en":"Scouts of Lebanon"}}
+  ],
+  "locale":{"default":"fr","supported":["fr","en"]},
+  "currency":{"supported":["USD","LBP"],"minorUnits":{"USD":2,"LBP":0},"conversion":"none"},
+  "notes":"Example only. Platform settings are protected independently of group operations. Config cannot change permissions, execute code or contain secrets."
+}

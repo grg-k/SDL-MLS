@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "brand": {
+    "siteName": {
+      "fr": "Groupe Mont La Salle",
+      "en": "Groupe Mont La Salle"
+    },
+    "crest": {
+      "ref": "static:group-crest",
+      "alt": {
+        "fr": "Emblème du Groupe Mont La Salle",
+        "en": "Groupe Mont La Salle crest"
+      }
+    },
+    "wordmark": {
+      "ref": "static:group-wordmark",
+      "alt": {
+        "fr": "Groupe Mont La Salle",
+        "en": "Groupe Mont La Salle"
+      }
+    },
+    "affiliate": {
+      "ref": "static:scouts-du-liban",
+      "alt": {
+        "fr": "Les Scouts du Liban",
+        "en": "Scouts of Lebanon"
+      }
+    }
+  },
+  "appearance": {
+    "primary": "#004990",
+    "positive": "#0E8644",
+    "accent": "#FCBA04",
+    "negative": "#E31C24",
+    "sidebar": "brand",
+    "density": "comfortable",
+    "textScale": "normal"
+  },
+  "dashboard": {
+    "order": [
+      "activeMembers",
+      "attendanceRate",
+      "inventoryAlerts",
+      "eventRegistrations",
+      "attendanceByUnit",
+      "upcomingEvents"
+    ],
+    "hidden": []
+  },
+  "navigation": {
+    "order": [
+      "dashboard",
+      "events",
+      "calendar",
+      "members",
+      "attendance",
+      "progression",
+      "inventory",
+      "group"
+    ],
+    "labels": {
+      "dashboard": {
+        "fr": "Accueil",
+        "en": "Home"
+      },
+      "members": {
+        "fr": "Membres",
+        "en": "Members"
+      },
+      "attendance": {
+        "fr": "Présences",
+        "en": "Attendance"
+      },
+      "inventory": {
+        "fr": "Intendance",
+        "en": "Inventory"
+      },
+      "events": {
+        "fr": "Activités",
+        "en": "Activities"
+      },
+      "progression": {
+        "fr": "Progression",
+        "en": "Progression"
+      },
+      "group": {
+        "fr": "Gestion du groupe",
+        "en": "Group management"
+      },
+      "calendar": {
+        "fr": "Calendrier",
+        "en": "Calendar"
+      }
+    },
+    "hiddenFor": {}
+  },
+  "features": {
+    "inventory": true,
+    "attendance": true,
+    "events": true,
+    "progression": true
+  },
+  "text": {
+    "fr": {},
+    "en": {}
+  }
+}

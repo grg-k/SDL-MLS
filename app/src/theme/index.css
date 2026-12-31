@@ -1,0 +1,212 @@
+@import 'tailwindcss';
+/* Served with the site: the security policy allows no outside fonts. */
+@import '@fontsource-variable/atkinson-hyperlegible-next';
+@import '@fontsource-variable/bricolage-grotesque';
+
+/*
+ * Design system. Brand colours come from /admin (applyTheme sets the --brand-* values);
+ * everything else is defined here once.
+ *   canvas   page background          line    hairlines and field borders
+ *   white    content surfaces         ink     text
+ *   primary  navigation, main actions  muted  secondary text
+ *   positive done, outdoor   accent  gold, sparingly   negative  danger
+ */
+@theme inline {
+  --color-primary: var(--brand-primary);
+  --color-on-primary: var(--brand-on-primary);
+  --color-primary-dark: color-mix(in srgb, var(--brand-primary) 72%, black);
+  --color-primary-soft: color-mix(in srgb, var(--brand-primary) 8%, white);
+  --color-positive: color-mix(in srgb, var(--brand-positive) 85%, black);
+  --color-positive-soft: color-mix(in srgb, var(--brand-positive) 11%, white);
+  --color-accent: var(--brand-accent);
+  --color-on-accent: var(--brand-on-accent);
+  --color-accent-soft: color-mix(in srgb, var(--brand-accent) 20%, white);
+  --color-negative: color-mix(in srgb, var(--brand-negative) 82%, black);
+  --color-negative-soft: color-mix(in srgb, var(--brand-negative) 8%, white);
+  --color-ink: #12263a;
+  --color-muted: #52667a;
+  --color-canvas: #f3f4ee;
+  --color-line: #dde2da;
+
+  /* Body text made for easy reading (Atkinson Hyperlegible); headings with some character. */
+  --font-sans: 'Atkinson Hyperlegible Next Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Segoe UI', system-ui, sans-serif;
+
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+
+  --shadow-card: 0 1px 2px rgb(18 38 58 / 0.05), 0 4px 16px -6px rgb(18 38 58 / 0.1);
+  --shadow-lift: 0 2px 4px rgb(18 38 58 / 0.07), 0 14px 28px -10px rgb(18 38 58 / 0.22);
+}
+
+html {
+  font-size: 16.5px;
+  scroll-behavior: smooth;
+}
+html[data-text-scale='large'] {
+  font-size: 18px;
+}
+html[data-density='compact'] {
+  --spacing: 0.22rem;
+}
+
+@layer base {
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+    /* Faint map contour lines, as on a hiking sheet. */
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480' fill='none' stroke='%23004990' stroke-opacity='.055' stroke-width='1.2'%3E%3Cpath d='M-20 90C60 30 130 140 230 90S400 20 500 90M-20 130C70 80 130 180 240 130S400 60 500 130M-20 330C50 270 150 390 250 320S420 260 500 330M-20 375C60 320 150 430 260 365S420 310 500 375M-20 420C70 370 150 470 270 410S420 355 500 420'/%3E%3Cellipse cx='330' cy='225' rx='38' ry='24'/%3E%3Cellipse cx='333' cy='227' rx='68' ry='44'/%3E%3C/svg%3E");
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: var(--brand-primary);
+  }
+}
+
+/* Utilities rather than component classes, so that one can build on another. */
+@utility btn {
+  @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 text-base font-bold transition-[background-color,border-color,box-shadow,scale] duration-150 enabled:active:scale-[0.97] [&:is(a)]:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-55;
+}
+@utility btn-primary {
+  @apply btn bg-primary text-on-primary shadow-card hover:bg-primary-dark hover:shadow-lift;
+}
+@utility btn-secondary {
+  @apply btn border-2 border-line bg-white text-ink hover:border-primary hover:bg-primary-soft;
+}
+@utility btn-danger {
+  @apply btn border-2 border-negative bg-white text-negative hover:bg-negative-soft;
+}
+@utility field {
+  @apply mt-1 min-h-12 w-full rounded-lg border-2 border-line bg-white px-3 text-base font-normal text-ink transition-[border-color,box-shadow] duration-150 hover:border-muted focus:border-primary focus:shadow-[0_0_0_4px_var(--color-primary-soft)];
+}
+/* A white content surface. */
+@utility panel {
+  @apply rounded-xl border border-line bg-white p-4 text-sm shadow-card sm:p-6;
+}
+@utility section-title {
+  @apply text-xl font-bold;
+}
+@utility chip {
+  @apply inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold;
+}
+@utility text-link {
+  @apply inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary hover:underline;
+}
+/* Underlined tabs; they wrap rather than run off a phone's screen. */
+@utility tabs {
+  @apply flex w-fit max-w-full flex-wrap gap-1 rounded-xl border border-line bg-white p-1 shadow-card;
+}
+@utility tab {
+  &.tab-on {
+    @apply bg-primary text-on-primary hover:bg-primary hover:text-on-primary;
+  }
+  @apply inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-4 text-sm font-bold text-muted transition-colors duration-150 hover:bg-primary-soft hover:text-ink;
+}
+@utility skeleton {
+  @apply rounded-lg;
+  background: linear-gradient(100deg, var(--color-line) 40%, white 50%, var(--color-line) 60%) 0 0 / 300% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+@utility back-link {
+  @apply mb-2 inline-flex min-h-11 items-center gap-1 rounded-lg border-2 border-line bg-white px-4 text-sm font-bold text-primary hover:border-primary hover:bg-primary-soft;
+}
+/* A screen settles into place when it is opened. */
+@utility screen-in {
+  animation: screen-in 260ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+}
+
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@layer base {
+  section.rounded-2xl,
+  form.rounded-2xl {
+    box-shadow: var(--shadow-card);
+  }
+}
+
+:focus-visible {
+  outline: 3px solid var(--brand-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* One colour per branche, the same wherever a list is cut up by it. */
+.tone-meute { --tone: #f5c400; }
+.tone-troupe { --tone: #1e8a3c; }
+.tone-clan { --tone: #cf2a2f; }
+.tone-mdg { --tone: #f07c00; }
+.branch-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 0.5rem solid var(--tone, var(--color-line));
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--tone, #64748b) 16%, white);
+  font-size: 1rem;
+  font-weight: 700;
+}
+/* A cell that opens and closes: the arrow on its right says which. */
+.fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+  list-style: none;
+}
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after {
+  content: '›';
+  font-size: 1.5rem;
+  line-height: 1;
+  transition: transform 0.15s;
+}
+.fold[open] > summary::after { transform: rotate(90deg); }
+.branch-card {
+  border-top: 0.4rem solid var(--tone, var(--color-line));
+}
+
+/* What has just been saved. Not an animation: it must show where animations are turned off. */
+.changed {
+  background-color: #fff3b0 !important;
+  box-shadow: 0 0 0 3px #f5b400 !important;
+}

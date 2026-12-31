@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.firebase/
+*.log
+.env
+.env.*
+!.env.example
+# Backups hold personal data: never in the repository.
+mls-backup-*.json

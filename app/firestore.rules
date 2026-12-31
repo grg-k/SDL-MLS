@@ -1,0 +1,1572 @@
+rules_version = '2';
+
+// Deny by default. Only an access document (or the out-of-band platform owner
+// record) grants anything; profiles and invitations grant nothing by themselves.
+// Every path opened here has tests in tests/rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function verified() { return signedIn() && request.auth.token.email_verified == true; }
+    function myEmail() { return request.auth.token.email.lower(); }
+
+    // The platform owner record is created in the Firebase console, never by the app.
+    // Owner powers require a Google sign-in (protected by 2-step verification).
+    function isOwner() {
+      return verified()
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && exists(/databases/$(database)/documents/platformAccess/$(request.auth.uid))
+        && get(/databases/$(database)/documents/platformAccess/$(request.auth.uid)).data.role == 'platformOwner'
+        && get(/databases/$(database)/documents/platformAccess/$(request.auth.uid)).data.enabled == true;
+    }
+
+    function hasAccess() {
+      return verified()
+        && exists(/databases/$(database)/documents/groups/mls/access/$(request.auth.uid))
+        && get(/databases/$(database)/documents/groups/mls/access/$(request.auth.uid)).data.enabled == true;
+    }
+    function myAccess() {
+      return get(/databases/$(database)/documents/groups/mls/access/$(request.auth.uid)).data;
+    }
+    function isGroupLeader() { return hasAccess() && myAccess().role == 'groupLeader'; }
+    // Accounts only: the platform owner runs the site and its accounts, never the group's records.
+    function isManager() { return isOwner() || isGroupLeader(); }
+    // Chef d'unité or Assistant: the only ones who change things inside a unit.
+    function leadsUnits() { return hasAccess() && myAccess().role in ['unitLeader', 'assistantUnitLeader']; }
+    function isUnitChief() { return hasAccess() && myAccess().role == 'unitLeader'; }
+    function isCp() { return hasAccess() && myAccess().role == 'subUnitLeader'; }
+    // A CP / Sizainier account belonging to one of the signed-in Chef d'unité's units.
+    function myCp(d) { return isUnitChief() && d.role == 'subUnitLeader' && d.unitIds[0] in myAccess().unitIds; }
+    // Group-wide records are the Chef de Groupe's; a unit's are its own leaders'.
+    function runs(unitId) { return unitId == null ? isGroupLeader() : canManageUnit(unitId); }
+    // The only activities a CP takes part in: their own patrouille's camps and days.
+    function cpActivity(a) {
+      return isCp() && a.get('subUnitId', null) in myAccess().subUnitIds
+        && a.get('typeId', '') in ['camp-patrouille', 'journee-patrouille'];
+    }
+    function seesActivity(a) {
+      return isGroupLeader() || (leadsUnits() && (a.unitId == null || a.unitId in myAccess().unitIds)) || cpActivity(a);
+    }
+
+    function validAudience(d) {
+      return d.everyone is bool && d.unitIds is list && d.unitIds.size() <= 10
+        && d.roles is list && d.roles.hasOnly(['groupLeader', 'unitLeader', 'assistantUnitLeader', 'subUnitLeader']);
+    }
+    function isDriveUrl(url) {
+      return url is string && url.size() <= 500 && url.matches('^https://(drive|docs)[.]google[.]com/[^ ]*$');
+    }
+    function isText(value, max) { return value is string && value.size() > 0 && value.size() <= max; }
+    // What the Chef de Groupe hands out. CP accounts are the Chef d'unité's.
+    function isScopedRole(role) { return role in ['unitLeader', 'assistantUnitLeader']; }
+
+    function validScope(d) {
+      return d.unitIds is list && d.subUnitIds is list && (
+           (d.role == 'groupLeader' && d.unitIds.size() == 0 && d.subUnitIds.size() == 0)
+        || (d.role in ['unitLeader', 'assistantUnitLeader'] && d.unitIds.size() >= 1 && d.unitIds.size() <= 10 && d.subUnitIds.size() == 0)
+        || (d.role == 'subUnitLeader' && d.unitIds.size() == 1 && d.subUnitIds.size() >= 1 && d.subUnitIds.size() <= 10)
+      );
+    }
+
+    function canManageUnit(unitId) {
+      return leadsUnits() && unitId in myAccess().unitIds;
+    }
+    function canManageMember(memberId) {
+      return canManageUnit(get(/databases/$(database)/documents/groups/mls/members/$(memberId)).data.unitId);
+    }
+    function validPlacement(d) {
+      return exists(/databases/$(database)/documents/groups/mls/units/$(d.unitId))
+        && (d.subUnitId == null
+            || get(/databases/$(database)/documents/groups/mls/subUnits/$(d.subUnitId)).data.unitId == d.unitId);
+    }
+
+    match /platformAccess/{uid} {
+      allow get: if (signedIn() && request.auth.uid == uid) || isManager();
+      // Managers need to know which profile is the owner's, so it is not listed as a request.
+      allow list: if isManager();
+      allow write: if false;
+    }
+
+    match /users/{uid} {
+      allow get: if (signedIn() && request.auth.uid == uid) || isManager()
+        || (isUnitChief() && myCp(get(/databases/$(database)/documents/groups/mls/access/$(uid)).data));
+      allow list: if isManager();
+      allow create: if verified() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['displayName', 'email', 'language', 'createdAt'])
+        && request.resource.data.keys().hasAll(['displayName', 'email', 'language', 'createdAt'])
+        && isText(request.resource.data.displayName, 80)
+        && request.resource.data.email == myEmail()
+        && request.resource.data.language in ['fr', 'en']
+        && request.resource.data.createdAt == request.time;
+      allow update: if verified() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'language'])
+        && isText(request.resource.data.displayName, 80)
+        && request.resource.data.language in ['fr', 'en'];
+      allow delete: if false;
+    }
+
+    // ---- Platform settings (/admin): owner writes, validated shape ----
+
+    function isHex(v) { return v is string && v.matches('^#[0-9A-Fa-f]{6}$'); }
+    function isRef(v) { return v is string && v.matches('^(static|upload):[A-Za-z0-9-]{1,40}$'); }
+    function isBilingual(v) {
+      return v.keys().hasOnly(['fr', 'en']) && v.keys().hasAll(['fr', 'en'])
+        && isText(v.fr, 80) && isText(v.en, 80);
+    }
+    function validBrandImage(v) {
+      return v.keys().hasOnly(['ref', 'alt']) && isRef(v.ref) && isBilingual(v.alt);
+    }
+    function validBrand(b) {
+      return b.keys().hasOnly(['siteName', 'crest', 'wordmark', 'affiliate'])
+        && isBilingual(b.siteName)
+        && validBrandImage(b.crest) && validBrandImage(b.wordmark) && validBrandImage(b.affiliate);
+    }
+    function widgetIds() {
+      return ['activeMembers', 'attendanceRate', 'inventoryAlerts', 'eventRegistrations', 'attendanceByUnit', 'upcomingEvents'];
+    }
+    function moduleIds() {
+      return ['dashboard', 'members', 'attendance', 'inventory', 'events', 'calendar', 'progression', 'group'];
+    }
+    function validAppearance(a) {
+      return a.keys().hasOnly(['primary', 'positive', 'accent', 'negative', 'sidebar', 'density', 'textScale'])
+        && isHex(a.primary) && isHex(a.positive) && isHex(a.accent) && isHex(a.negative)
+        && a.sidebar in ['brand', 'light']
+        && a.density in ['comfortable', 'compact']
+        && a.textScale in ['normal', 'large'];
+    }
+    // The app checks the finer shape and falls back to defaults.
+    function validHome(h) {
+      return h is map
+        && h.keys().hasOnly(['sections', 'hidden', 'layout', 'headerPhoto', 'seasons', 'unitPhotos', 'categories',
+                             'calendarView', 'subUnitEvents', 'announcements', 'fieldMode'])
+        && h.get('subUnitEvents', false) is bool;
+    }
+    function validConfig(c) {
+      return c.keys().hasOnly(['schemaVersion', 'brand', 'appearance', 'dashboard', 'navigation', 'features', 'text', 'home'])
+        && validHome(c.get('home', {}))
+        && c.keys().hasAll(['schemaVersion', 'brand', 'appearance', 'dashboard', 'navigation', 'features', 'text'])
+        && c.schemaVersion == 1
+        && validBrand(c.brand)
+        && validAppearance(c.appearance)
+        && c.dashboard.keys().hasOnly(['order', 'hidden'])
+        && c.dashboard.order.size() <= 6 && c.dashboard.order.hasOnly(widgetIds())
+        && c.dashboard.hidden.hasOnly(widgetIds())
+        && c.navigation.keys().hasOnly(['order', 'labels', 'hiddenFor'])
+        && c.navigation.order.size() <= 8 && c.navigation.order.hasOnly(moduleIds())
+        && c.navigation.labels.keys().hasOnly(moduleIds())
+        // Menu visibility only; the dashboard and group management cannot be hidden.
+        && c.navigation.hiddenFor.keys().hasOnly(['members', 'attendance', 'inventory', 'events', 'progression'])
+        && c.features.keys().hasOnly(['inventory', 'attendance', 'events', 'progression', 'inventoryPhotos'])
+        && c.features.get('inventoryPhotos', true) is bool
+        && c.features.inventory is bool && c.features.attendance is bool
+        && c.features.events is bool && c.features.progression is bool
+        && c.text.keys().hasOnly(['fr', 'en'])
+        && c.text.fr.size() <= 200 && c.text.en.size() <= 200;
+    }
+
+    match /platformConfigDrafts/current {
+      allow get: if isGroupLeader();
+      allow read, delete: if isOwner();
+      allow create, update: if isOwner()
+        && request.resource.data.keys().hasOnly(['configuration', 'baseRevision', 'updatedBy', 'updatedAt'])
+        && validConfig(request.resource.data.configuration)
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    // Published history: add-only.
+    match /platformConfigVersions/{revisionId} {
+      allow read: if isManager();
+      allow create: if isOwner()
+        && request.resource.data.keys().hasOnly(['configuration', 'publishedBy', 'publishedAt', 'previousRevision'])
+        && validConfig(request.resource.data.configuration)
+        && request.resource.data.publishedBy == request.auth.uid
+        && request.resource.data.publishedAt == request.time
+        // Refuses to publish over a revision the publisher has not seen.
+        && (exists(/databases/$(database)/documents/platformConfig/runtime)
+              ? request.resource.data.previousRevision == get(/databases/$(database)/documents/platformConfig/runtime).data.revisionId
+              : request.resource.data.previousRevision == null)
+        && getAfter(/databases/$(database)/documents/platformConfig/runtime).data.revisionId == revisionId;
+      allow update, delete: if false;
+    }
+
+    match /platformConfig/runtime {
+      allow get: if isOwner() || hasAccess();
+      // Only as a copy of a version created in the same batch.
+      allow create, update: if isOwner()
+        && request.resource.data.keys().hasOnly(['configuration', 'revisionId', 'publishedAt'])
+        && request.resource.data.publishedAt == request.time
+        && !exists(/databases/$(database)/documents/platformConfigVersions/$(request.resource.data.revisionId))
+        && getAfter(/databases/$(database)/documents/platformConfigVersions/$(request.resource.data.revisionId)).data.configuration
+             == request.resource.data.configuration;
+      allow delete: if false;
+    }
+
+    // Readable before sign-in, so it holds nothing but names, images and colours.
+    match /platformConfig/public {
+      allow get: if true;
+      allow create, update: if isOwner()
+        && request.resource.data.keys().hasOnly(['brand', 'appearance', 'revisionId', 'publishedAt'])
+        && request.resource.data.publishedAt == request.time
+        && request.resource.data.revisionId == getAfter(/databases/$(database)/documents/platformConfig/runtime).data.revisionId
+        && request.resource.data.brand == getAfter(/databases/$(database)/documents/platformConfig/runtime).data.configuration.brand
+        && request.resource.data.appearance == getAfter(/databases/$(database)/documents/platformConfig/runtime).data.configuration.appearance;
+      allow delete: if false;
+    }
+
+    // Small brand images only (150 KB). Never member photos.
+    match /platformAssets/{assetId} {
+      allow get: if isOwner() || resource.data.active == true;
+      allow list: if isManager();
+      allow create: if isOwner() && validAsset();
+      allow update: if isOwner() && validAsset()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active']);
+      allow delete: if false;
+
+      function validAsset() {
+        let d = request.resource.data;
+        let fields = ['name', 'mime', 'data', 'sizeBytes', 'width', 'height', 'active'];
+        return d.keys().hasOnly(fields) && d.keys().hasAll(fields)
+          && isText(d.name, 80)
+          && d.mime in ['image/webp', 'image/png', 'image/jpeg']
+          && d.data is string && d.data.size() <= 204800
+          && d.data.matches('^data:image/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$')
+          && d.sizeBytes is int && d.sizeBytes > 0 && d.sizeBytes <= 153600
+          && d.width is int && d.width > 0 && d.width <= 2000
+          && d.height is int && d.height > 0 && d.height <= 2000
+          && d.active is bool;
+      }
+    }
+
+    // History across all items. A leader sees the entries of their own units' equipment
+    // at the time, and whatever their units did with anyone's.
+    match /{path=**}/moves/{moveId} {
+      allow read: if isGroupLeader() || (leadsUnits()
+        && (resource.data.ownerUnitIds.hasAny(myAccess().unitIds) || resource.data.unitId in myAccess().unitIds));
+    }
+
+    // A leader's own tasks, across every activity.
+    match /{path=**}/tasks/{taskId} {
+      allow read: if hasAccess() && resource.data.assigneeUid == request.auth.uid;
+    }
+
+    match /groups/mls {
+
+      match /access/{uid} {
+        // Your own record stays readable when disabled, so the app can say so.
+        allow get: if (signedIn() && request.auth.uid == uid) || isManager() || myCp(resource.data);
+        allow list: if isManager() || myCp(resource.data);
+        allow create: if validAccess(uid) && (
+             (isOwner() || (isGroupLeader() && uid != request.auth.uid && isScopedRole(request.resource.data.role)
+                && !exists(/databases/$(database)/documents/platformAccess/$(uid))))
+          || (uid != request.auth.uid && myCp(request.resource.data)
+                && !exists(/databases/$(database)/documents/platformAccess/$(uid)))
+          || claimsInvitation(uid)
+        );
+        allow update: if validAccess(uid) && (
+             isOwner()
+          || (isGroupLeader() && uid != request.auth.uid
+              && isScopedRole(resource.data.role) && isScopedRole(request.resource.data.role))
+          || (uid != request.auth.uid && myCp(resource.data) && myCp(request.resource.data))
+        );
+        // Accounts are disabled, never deleted.
+        allow delete: if false;
+
+        function validAccess(uid) {
+          let d = request.resource.data;
+          let fields = ['role', 'unitIds', 'subUnitIds', 'enabled', 'auditId', 'updatedBy', 'updatedAt'];
+          return d.keys().hasOnly(fields) && d.keys().hasAll(fields)
+            && validScope(d)
+            && d.enabled is bool
+            && d.updatedBy == request.auth.uid
+            && d.updatedAt == request.time
+            && exists(/databases/$(database)/documents/users/$(uid))
+            // Every change carries a new audit entry written in the same batch.
+            && !exists(/databases/$(database)/documents/groups/mls/audit/$(d.auditId))
+            && getAfter(/databases/$(database)/documents/groups/mls/audit/$(d.auditId)).data.actorUid == request.auth.uid
+            && getAfter(/databases/$(database)/documents/groups/mls/audit/$(d.auditId)).data.entityId == uid;
+        }
+
+        function claimsInvitation(uid) {
+          let d = request.resource.data;
+          let invite = get(/databases/$(database)/documents/groups/mls/invitations/$(myEmail())).data;
+          return verified() && request.auth.uid == uid
+            && d.enabled == true
+            && d.role == invite.role
+            && d.unitIds == invite.unitIds
+            && d.subUnitIds == invite.subUnitIds
+            // One use only: the invitation is removed in the same batch.
+            && !existsAfter(/databases/$(database)/documents/groups/mls/invitations/$(myEmail()));
+        }
+      }
+
+      match /invitations/{email} {
+        allow get: if (verified() && myEmail() == email) || isManager() || (isUnitChief() && (resource == null || myCp(resource.data)));
+        allow list: if isManager() || myCp(resource.data);
+        allow create: if validInvitation(email)
+          && (isOwner() || (isGroupLeader() && isScopedRole(request.resource.data.role)) || myCp(request.resource.data));
+        allow update: if validInvitation(email)
+          && (isOwner() || (isGroupLeader()
+              && isScopedRole(resource.data.role) && isScopedRole(request.resource.data.role))
+          || (myCp(resource.data) && myCp(request.resource.data)));
+        allow delete: if isOwner() || myCp(resource.data)
+          || (isGroupLeader() && isScopedRole(resource.data.role))
+          || (verified() && myEmail() == email
+              && !exists(/databases/$(database)/documents/groups/mls/access/$(request.auth.uid))
+              && existsAfter(/databases/$(database)/documents/groups/mls/access/$(request.auth.uid)));
+
+        function validInvitation(email) {
+          let d = request.resource.data;
+          let fields = ['role', 'unitIds', 'subUnitIds', 'createdBy', 'createdAt'];
+          return email == email.lower() && email.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')
+            && d.keys().hasOnly(fields) && d.keys().hasAll(fields)
+            && validScope(d)
+            && d.createdBy == request.auth.uid
+            && d.createdAt == request.time;
+        }
+      }
+
+      // Written by the client, so useful for accountability but not tamper-proof.
+      match /audit/{entryId} {
+        allow read: if isManager();
+        allow create: if validAudit() && (
+             (request.resource.data.action in ['access.grant', 'access.update'] && request.resource.data.entityType == 'access'
+              && (isManager() || isUnitChief()))
+          || (request.resource.data.action == 'backup.export' && request.resource.data.entityType == 'backup'
+              && (isGroupLeader() || leadsUnits()))
+          || (request.resource.data.action == 'access.claim' && request.resource.data.entityType == 'access'
+              && request.resource.data.entityId == request.auth.uid
+              && !exists(/databases/$(database)/documents/groups/mls/access/$(request.auth.uid))
+              && existsAfter(/databases/$(database)/documents/groups/mls/access/$(request.auth.uid)))
+        );
+        allow update, delete: if false;
+
+        function validAudit() {
+          let d = request.resource.data;
+          let fields = ['actorUid', 'action', 'entityType', 'entityId', 'timestamp'];
+          return verified()
+            && d.keys().hasOnly(fields) && d.keys().hasAll(fields)
+            && d.actorUid == request.auth.uid
+            && d.entityType in ['access', 'backup']
+            && d.entityId is string
+            && d.timestamp == request.time;
+        }
+      }
+
+      // Lists of allowed values (categories, badges...). Entries are retired, never deleted.
+      match /catalogs/{catalogId}/entries/{entryId} {
+        allow read: if isManager() || hasAccess();
+        allow create, update: if isOwner()
+          && catalogId in ['inventoryCategories', 'absenceReasons', 'eventTypes', 'milestones', 'badges',
+                            'activityCategories', 'expenseCategories', 'programmeTypes', 'mealTypes']
+          && request.resource.data.keys().hasOnly(['label', 'applicableUnitTypes', 'order', 'active'])
+          && request.resource.data.keys().hasAll(['label', 'applicableUnitTypes', 'order', 'active'])
+          && isBilingual(request.resource.data.label)
+          && request.resource.data.applicableUnitTypes is list
+          && request.resource.data.order is int
+          && request.resource.data.active is bool;
+        allow delete: if false;
+      }
+
+      // Roster entries hold only what every leader in scope may see; notes live apart.
+      match /members/{memberId} {
+        allow read: if isGroupLeader() || canManageUnit(resource.data.unitId)
+          || (isCp() && resource.data.subUnitId in myAccess().subUnitIds);
+        allow create: if validMember()
+          && canManageUnit(request.resource.data.unitId)
+          && validPlacement(request.resource.data)
+          && request.resource.data.active == true
+          && request.resource.data.lastTransferId == null;
+        // The unit's chiefs; the Chef de Groupe only to move someone; a CP only to correct names.
+        allow update: if validMember()
+          && ((canManageUnit(resource.data.unitId) && canManageUnit(request.resource.data.unitId))
+              || (isGroupLeader() && moved()
+                  && request.resource.data.diff(resource.data).affectedKeys()
+                      .hasOnly(['unitId', 'subUnitId', 'lastTransferId', 'updatedBy', 'updatedAt']))
+              || (isCp() && resource.data.subUnitId in myAccess().subUnitIds
+                  && request.resource.data.diff(resource.data).affectedKeys()
+                      .hasOnly(['firstName', 'lastName', 'joinedAt', 'updatedBy', 'updatedAt'])))
+          && (moved() ? validPlacement(request.resource.data) && recordsTransfer() && keepsSex()
+                      : request.resource.data.lastTransferId == resource.data.lastTransferId);
+        // Members are archived, never deleted.
+        allow delete: if false;
+
+        function validMember() {
+          let d = request.resource.data;
+          let fields = ['firstName', 'lastName', 'unitId', 'subUnitId', 'active', 'joinedAt', 'archivedAt',
+                        'lastTransferId', 'updatedBy', 'updatedAt'];
+          return d.keys().hasOnly(fields) && d.keys().hasAll(fields)
+            && isText(d.firstName, 60) && isText(d.lastName, 60)
+            && d.unitId is string
+            && (d.subUnitId == null || d.subUnitId is string)
+            && d.active is bool
+            && (d.joinedAt == null || d.joinedAt is timestamp)
+            && (d.active ? d.archivedAt == null : d.archivedAt is timestamp)
+            && d.updatedBy == request.auth.uid
+            && d.updatedAt == request.time;
+        }
+        function moved() {
+          return request.resource.data.unitId != resource.data.unitId
+              || request.resource.data.subUnitId != resource.data.subUnitId;
+        }
+        // Between a boys' and a girls' unit only a manager may move someone, to correct a mistake.
+        function keepsSex() {
+          return isGroupLeader()
+            || get(/databases/$(database)/documents/groups/mls/units/$(request.resource.data.unitId)).data.sex
+                 == get(/databases/$(database)/documents/groups/mls/units/$(resource.data.unitId)).data.sex;
+        }
+        // A change of unit or sub-unit always leaves a history entry, written in the same batch.
+        function recordsTransfer() {
+          let id = request.resource.data.lastTransferId;
+          let entry = getAfter(/databases/$(database)/documents/groups/mls/memberTransfers/$(id)).data;
+          return !exists(/databases/$(database)/documents/groups/mls/memberTransfers/$(id))
+            && entry.memberId == memberId
+            && entry.fromUnitId == resource.data.unitId && entry.fromSubUnitId == resource.data.subUnitId
+            && entry.toUnitId == request.resource.data.unitId && entry.toSubUnitId == request.resource.data.subUnitId;
+        }
+      }
+
+      match /memberDetails/{memberId} {
+        allow read: if canManageMember(memberId);
+        allow create, update: if canManageMember(memberId)
+          && request.resource.data.keys().hasOnly(['notes', 'updatedBy', 'updatedAt'])
+          && request.resource.data.notes is string && request.resource.data.notes.size() <= 500
+          && request.resource.data.updatedBy == request.auth.uid
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
+      }
+
+      match /memberTransfers/{transferId} {
+        allow read: if isGroupLeader() || canManageMember(resource.data.memberId);
+        allow create: if request.resource.data.keys().hasOnly(
+              ['memberId', 'fromUnitId', 'fromSubUnitId', 'toUnitId', 'toSubUnitId', 'date', 'actorUid'])
+          && request.resource.data.actorUid == request.auth.uid
+          && request.resource.data.date == request.time
+          && (isGroupLeader() || (canManageUnit(request.resource.data.fromUnitId) && canManageUnit(request.resource.data.toUnitId)))
+          && getAfter(/databases/$(database)/documents/groups/mls/members/$(request.resource.data.memberId)).data.lastTransferId == transferId;
+        allow update, delete: if false;
+      }
+
+      // One document per member: milestones and badges. Each write changes one entry.
+      // Read and written by those who lead the member's current unit; a CP only reads.
+      match /progression/{memberId} {
+        function member() { return get(/databases/$(database)/documents/groups/mls/members/$(memberId)).data; }
+        function before(catalog) { return resource == null ? {} : resource.data[catalog]; }
+
+        allow list: if isGroupLeader();
+        allow get: if isGroupLeader() || canManageMember(memberId)
+          || (hasAccess() && myAccess().role == 'subUnitLeader' && member().subUnitId in myAccess().subUnitIds);
+        allow create, update: if canManageMember(memberId) && validProgress();
+        allow delete: if false;
+
+        function validProgress() {
+          let d = request.resource.data;
+          let fields = ['milestones', 'badges', 'lastCatalog', 'lastEntry', 'updatedBy', 'updatedAt'];
+          let c = d.lastCatalog;
+          let e = d.lastEntry;
+          let other = c == 'milestones' ? 'badges' : 'milestones';
+          return d.keys().hasOnly(fields) && d.keys().hasAll(fields)
+            && c in ['milestones', 'badges']
+            && d[c] is map && d[other] == before(other)
+            && d[c].diff(before(c)).affectedKeys().hasOnly([e])
+            && (!(e in d[c]) || validAward(d[c][e]))
+            // Something new must be in use in the catalogue.
+            && (!(e in d[c]) || e in before(c)
+                || get(/databases/$(database)/documents/groups/mls/catalogs/$(c)/entries/$(e)).data.active == true)
+            && d.updatedBy == request.auth.uid
+            && d.updatedAt == request.time;
+        }
+        function validAward(a) {
+          let fields = ['status', 'awardDate', 'unitId', 'subUnitId', 'by', 'at'];
+          return a.keys().hasOnly(fields) && a.keys().hasAll(fields)
+            && a.status in ['inProgress', 'awarded']
+            && (a.status == 'awarded'
+                  ? a.awardDate is timestamp && a.awardDate < request.time + duration.value(1, 'd')
+                  : a.awardDate == null)
+            && a.unitId == member().unitId && a.subUnitId == member().subUnitId
+            && a.by == request.auth.uid && a.at == request.time;
+        }
+      }
+
+      // One sheet per meeting: a single write marks the whole roster, and no one can be marked twice.
+      // Unit leaders see their units; CP/Sizainier only the sheets of their own sub-unit.
+      match /sessions/{sessionId} {
+        allow read: if isGroupLeader() || canManageUnit(resource.data.unitId)
+          || (isCp() && resource.data.subUnitId in myAccess().subUnitIds);
+        allow create: if validSession()
+          && canTake(request.resource.data)
+          && validPlacement(request.resource.data)
+          && request.resource.data.state == 'draft'
+          && request.resource.data.createdBy == request.auth.uid;
+        // A finalised sheet can only be reopened, by a unit leader or above, before anything is changed.
+        allow update: if validSession()
+          && keeps(['unitId', 'subUnitId', 'createdBy', 'activityId'])
+          && (resource.data.state == 'draft'
+              ? canTake(resource.data)
+              : canManageUnit(resource.data.unitId)
+                && request.resource.data.state == 'draft'
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'updatedBy', 'updatedAt']));
+        // Only an unfinished sheet, created by mistake, can be removed.
+        allow delete: if resource.data.state == 'draft' && canManageUnit(resource.data.unitId);
+
+        function canTake(d) {
+          return canManageUnit(d.unitId)
+            || (hasAccess() && myAccess().role == 'subUnitLeader' && d.subUnitId in myAccess().subUnitIds);
+        }
+        function keeps(fields) {
+          return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+        }
+        // Rules cannot loop over the records, so the app checks each entry when reading it.
+        function validSession() {
+          let d = request.resource.data;
+          let fields = ['title', 'date', 'type', 'unitId', 'subUnitId', 'state', 'rosterIds', 'records',
+                        'createdBy', 'updatedBy', 'updatedAt'];
+          return d.keys().hasOnly(fields.concat(['activityId'])) && d.keys().hasAll(fields)
+            && (d.get('activityId', null) == null || isText(d.activityId, 40))
+            && isText(d.title, 80)
+            && d.date is timestamp
+            && d.type in ['meeting', 'event']
+            && d.unitId is string
+            && (d.subUnitId == null || d.subUnitId is string)
+            && d.state in ['draft', 'finalized']
+            && d.rosterIds is list && d.rosterIds.size() <= 200
+            && d.records is map && d.records.keys().hasOnly(d.rosterIds)
+            && d.updatedBy == request.auth.uid
+            && d.updatedAt == request.time;
+        }
+      }
+
+      // Equipment. A quantity only changes together with a movement entry written in
+      // the same transaction, and each kind of movement is checked against the change.
+      // Quantities are whole thousandths. No owner unit means the group's own stock.
+      match /inventory/{itemId} {
+        function item() { return /databases/$(database)/documents/groups/mls/inventory/$(itemId); }
+        function movement(id) { return /databases/$(database)/documents/groups/mls/inventory/$(itemId)/moves/$(id); }
+        function loan(id) { return /databases/$(database)/documents/groups/mls/loans/$(id); }
+        function isLeader() { return leadsUnits(); }
+        // A patrouille's own equipment is its CP's. Group and shared stock is the Chef de Groupe's
+        // (shared also its units'); a unit's is its chiefs'.
+        function manages(d) {
+          return d.get('subUnitId', null) != null
+            ? isCp() && d.subUnitId in myAccess().subUnitIds
+            : (d.unitIds.size() != 1 && isGroupLeader()) || (isLeader() && d.unitIds.hasAny(myAccess().unitIds));
+        }
+        function checksFor(unitId) {
+          return hasAccess() && myAccess().role == 'subUnitLeader' && unitId in myAccess().unitIds;
+        }
+        function isCount(v) { return v is int && v >= 0 && v <= 100000000; }
+
+        // A leader lists their units' and the group's equipment. Opening one item by id is
+        // allowed too: accepting an offer changes the lender's figures.
+        allow get: if isGroupLeader() || isLeader()
+          // Saving something new first looks whether it is there already.
+          || (resource == null && hasAccess())
+          || (hasAccess() && myAccess().role == 'subUnitLeader' && myAccess().unitIds[0] in resource.data.unitIds);
+        allow list: if isGroupLeader() || (isLeader()
+              && (resource.data.unitIds == [] || resource.data.unitIds.hasAny(myAccess().unitIds)
+                  || resource.data.lendable == true))
+          || (hasAccess() && myAccess().role == 'subUnitLeader' && myAccess().unitIds[0] in resource.data.unitIds);
+
+        allow create: if validItem()
+          && manages(request.resource.data)
+          // Only a manager makes something shared between several units.
+          && (request.resource.data.unitIds.size() == 1 || isGroupLeader())
+          && request.resource.data.active == true
+          && request.resource.data.available == request.resource.data.total
+          && request.resource.data.damaged == 0
+          && newMovement(0, 0, 0).type == 'create';
+
+        allow update: if validItem()
+          && request.resource.data.measure == resource.data.measure
+          // Who owns a thing is settled when it is added: nobody moves it from one unit to another.
+          && request.resource.data.unitIds == resource.data.unitIds
+          && request.resource.data.get('subUnitId', null) == resource.data.get('subUnitId', null)
+          // What a thing is never changes: past figures would change meaning.
+          && request.resource.data.kind == resource.data.kind
+          // Nothing on loan can be archived.
+          && (request.resource.data.active
+              || request.resource.data.available + request.resource.data.damaged == request.resource.data.total)
+          && (needsEntry()
+                ? newMovement(resource.data.total, resource.data.available, resource.data.damaged) != null
+                  && entryFits()
+                  && (manages(resource.data) || byBorrower())
+                : manages(resource.data) && request.resource.data.lastMoveId == resource.data.lastMoveId);
+
+        // Equipment is archived, never deleted.
+        allow delete: if false;
+
+        // Quantities and the tracked description only change with a history entry.
+        function changedKeys() { return request.resource.data.diff(resource.data).affectedKeys(); }
+        function needsEntry() {
+          return changedKeys().hasAny(['total', 'available', 'damaged', 'lastMoveId', 'name', 'unitIds', 'location', 'active', 'condition']);
+        }
+        // A change of description is recorded as such, and nothing else is.
+        function entryFits() {
+          return (getAfter(movement(request.resource.data.lastMoveId)).data.type == 'details')
+            == changedKeys().hasAny(['name', 'unitIds', 'location', 'active', 'condition']);
+        }
+        // The new movement, only if it did not exist and its figures match what changes here.
+        function newMovement(total, available, damaged) {
+          let id = request.resource.data.lastMoveId;
+          let m = getAfter(movement(id)).data;
+          return !exists(movement(id))
+              && m.deltaTotal == request.resource.data.total - total
+              && m.deltaAvailable == request.resource.data.available - available
+              && m.deltaDamaged == request.resource.data.damaged - damaged
+            ? m : null;
+        }
+        // A borrower may only take out what was agreed, or bring back group stock.
+        function byBorrower() {
+          return request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['available', 'damaged', 'lastMoveId', 'updatedBy', 'updatedAt'])
+            && getAfter(movement(request.resource.data.lastMoveId)).data.type in ['checkout', 'return'];
+        }
+        function validItem() {
+          let d = request.resource.data;
+          let fields = ['name', 'categoryId', 'unitIds', 'kind', 'measure', 'condition', 'code', 'responsible', 'lendable', 'needsApproval', 'total', 'available', 'damaged', 'minStock',
+                        'location', 'expiryDate', 'active', 'lastMoveId', 'updatedBy', 'updatedAt'];
+          let patrol = d.get('subUnitId', null);
+          return d.keys().hasOnly(fields.concat(['subUnitId'])) && d.keys().hasAll(fields)
+            // Patrouille equipment belongs to that one unit and is not lent from here.
+            && (patrol == null || (d.unitIds.size() == 1 && !d.lendable
+                  && get(/databases/$(database)/documents/groups/mls/subUnits/$(patrol)).data.unitId == d.unitIds[0]))
+            && isText(d.name, 80)
+            && isText(d.categoryId, 60)
+            && d.unitIds is list && d.unitIds.size() <= 10
+            && d.kind in ['reusable', 'consumable']
+            && d.measure in ['piece', 'box', 'pack', 'kg', 'l', 'm']
+            && d.condition in ['good', 'worn', 'needsReplacement']
+            && d.lendable is bool && d.needsApproval is bool
+            // Approval is a setting of group stock; units' own equipment always needs it.
+            && (!d.needsApproval || d.unitIds.size() == 0)
+            && d.responsible is string && d.responsible.size() <= 80
+            // A marking makes it one single object, followed on its own.
+            && d.code is string && d.code.size() <= 40
+            && (d.code == '' || (d.kind == 'reusable' && d.measure == 'piece' && d.total <= 1000))
+            && isCount(d.total) && isCount(d.available) && isCount(d.damaged) && isCount(d.minStock)
+            && d.available + d.damaged <= d.total
+            // Pieces, boxes and packs cannot be split.
+            && (d.measure in ['kg', 'l', 'm']
+                || (d.total % 1000 == 0 && d.available % 1000 == 0 && d.damaged % 1000 == 0 && d.minStock % 1000 == 0))
+            && d.location is string && d.location.size() <= 80
+            && (d.expiryDate == null || d.expiryDate is timestamp)
+            && d.active is bool
+            && d.lastMoveId is string
+            && d.updatedBy == request.auth.uid
+            && d.updatedAt == request.time;
+        }
+
+        match /moves/{moveId} {
+          // The second match below (history across items) covers entries of one's own units.
+          function sees() {
+            let owners = get(item()).data.unitIds;
+            return isGroupLeader() || (leadsUnits() && owners.hasAny(myAccess().unitIds));
+          }
+          allow get: if resource == null ? hasAccess() : (sees() || manages(get(item()).data) || canManageUnit(resource.data.unitId));
+          allow list: if sees() || manages(get(item()).data) || canManageUnit(resource.data.unitId);
+          allow create: if validMove() && allowedMove();
+          allow update, delete: if false;
+
+          function validMove() {
+            let d = request.resource.data;
+            let fields = ['type', 'quantity', 'deltaTotal', 'deltaAvailable', 'deltaDamaged', 'totalAfter', 'availableAfter',
+                          'damagedAfter', 'itemId', 'itemName', 'ownerUnitIds', 'unitId', 'loanId', 'note', 'changes',
+                          'actorUid', 'actorName', 'date'];
+            let i = getAfter(item()).data;
+            return d.keys().hasOnly(fields) && d.keys().hasAll(fields)
+              && isCount(d.quantity) && d.deltaTotal is int && d.deltaAvailable is int && d.deltaDamaged is int
+              && d.note is string && d.note.size() <= 200
+              && d.actorUid == request.auth.uid
+              && d.actorName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.displayName
+              && d.date == request.time
+              // What the history says about the item is what the item really says.
+              && d.itemId == itemId && d.itemName == i.name && d.ownerUnitIds == i.unitIds
+              && d.totalAfter == i.total && d.availableAfter == i.available && d.damagedAfter == i.damaged
+              && (d.type == 'details' || d.changes == null)
+              // The item must point at this entry, so it changed in the same write.
+              && i.lastMoveId == moveId;
+          }
+          function snapshot(i) {
+            return {'name': i.name, 'unitIds': i.unitIds, 'location': i.location, 'active': i.active, 'condition': i.condition};
+          }
+          function moved(total, available, damaged) {
+            let d = request.resource.data;
+            return d.deltaTotal == total && d.deltaAvailable == available && d.deltaDamaged == damaged;
+          }
+          function allowedMove() {
+            let d = request.resource.data;
+            let q = d.quantity;
+            let i = getAfter(item()).data;
+            return d.type == 'create' ? !exists(item()) && manages(i) && d.loanId == null && d.unitId == null && moved(q, q, 0)
+              : d.type == 'details'
+                ? q == 0 && moved(0, 0, 0) && d.loanId == null && d.unitId == null && exists(item())
+                  && manages(get(item()).data)
+                  && d.changes.before == snapshot(get(item()).data) && d.changes.after == snapshot(i)
+                  && d.changes.before != d.changes.after
+              // A count that differs from the figures: only what is on the shelf is corrected.
+              : d.type == 'correct'
+                ? q > 0 && manages(i) && d.loanId == null && d.unitId == null
+                  && (d.deltaTotal == q || d.deltaTotal == -q) && moved(d.deltaTotal, d.deltaTotal, 0)
+              : d.type in ['add', 'use', 'damage', 'repair', 'discard', 'missing']
+                ? q > 0 && manages(i) && d.loanId == null && d.unitId == null
+                  && d.type != (i.kind == 'reusable' ? 'use' : 'repair')
+                  && (d.type == 'add' ? moved(q, q, 0)
+                      : d.type == 'use' ? moved(-q, -q, 0)
+                      : d.type == 'damage' ? moved(0, -q, q)
+                      : d.type == 'repair' ? moved(0, q, -q)
+                      : d.type == 'missing' ? moved(-q, -q, 0)
+                      : moved(-q, 0, -q))
+              : d.type == 'checkout' ? q > 0 && moved(0, -q, 0) && i.active && mayLend(i)
+                && getAfter(loan(d.loanId)).data.itemId == itemId
+                && getAfter(loan(d.loanId)).data.state == 'open'
+                && getAfter(loan(d.loanId)).data.quantityOut == q
+                && getAfter(loan(d.loanId)).data.borrowerUnitId == d.unitId
+              : d.type == 'return' ? q > 0 && d.deltaTotal == 0
+                && d.deltaAvailable >= 0 && d.deltaDamaged >= 0 && d.deltaAvailable + d.deltaDamaged == q
+                // The owners confirm it is back; for group stock the borrower may record it.
+                && (manages(i) || (i.unitIds.size() == 0 && !i.needsApproval && canManageUnit(d.unitId)))
+                && get(loan(d.loanId)).data.itemId == itemId
+                && get(loan(d.loanId)).data.borrowerUnitId == d.unitId
+                && getAfter(loan(d.loanId)).data.quantityReturned - get(loan(d.loanId)).data.quantityReturned == q
+              : d.type == 'lost' && q > 0 && moved(-q, 0, 0) && manages(i)
+                && get(loan(d.loanId)).data.itemId == itemId
+                && get(loan(d.loanId)).data.borrowerUnitId == d.unitId
+                && getAfter(loan(d.loanId)).data.quantityLost - get(loan(d.loanId)).data.quantityLost == q;
+          }
+          // Either a reservation is being collected (the loan's rules say by whom), or nothing
+          // was reserved: the person's own or shared equipment, or free group stock.
+          function mayLend(i) {
+            let d = request.resource.data;
+            return exists(loan(d.loanId))
+              ? get(loan(d.loanId)).data.state == 'reserved'
+              : (manages(i) && d.unitId in i.unitIds)
+                || (i.unitIds.size() == 0 && (isGroupLeader() || (!i.needsApproval && canManageUnit(d.unitId))));
+          }
+        }
+
+        // One small picture, compressed by the app. Seen by whoever can open the item.
+        match /photo/{photoId} {
+          function mayOpen(i) {
+            return isGroupLeader() || isLeader()
+              || (hasAccess() && myAccess().role == 'subUnitLeader' && myAccess().unitIds[0] in i.unitIds);
+          }
+          allow get: if mayOpen(get(item()).data);
+          allow create, update: if photoId == 'main' && manages(get(item()).data)
+            && request.resource.data.keys().hasOnly(['data', 'updatedBy', 'updatedAt'])
+            && request.resource.data.data is string && request.resource.data.data.size() <= 60000
+            && request.resource.data.data.matches('data:image/(webp|jpeg);base64,[A-Za-z0-9+/=]*')
+            && request.resource.data.updatedBy == request.auth.uid
+            && request.resource.data.updatedAt == request.time;
+          allow delete: if manages(get(item()).data);
+        }
+
+        // Quantity booked per day. It only changes together with the booking that explains it,
+        // and every day of that booking is checked. Rules cannot loop, hence the written-out days.
+        match /calendar/{calendarId} {
+          allow get: if isGroupLeader() || isLeader()
+            // Archiving a patrouille's own thing looks for reservations first.
+            || (isCp() && get(item()).data.get('subUnitId', null) in myAccess().subUnitIds);
+          // Who may change it is decided by the loan's own rules.
+          allow create, update: if calendarId == 'days' && hasAccess()
+            && request.resource.data.keys().hasOnly(['days', 'lastOp'])
+            && request.resource.data.days is map
+            && request.resource.data.lastOp is string
+            && follows();
+
+          // lastOp names the loan and its revision; each revision changes the calendar once.
+          function follows() {
+            let id = request.resource.data.lastOp.split(':')[0];
+            let b = getAfter(loan(id)).data;
+            let was = exists(loan(id)) ? get(loan(id)).data : {'booked': 0, 'rev': 0};
+            return request.resource.data.lastOp == id + ':' + string(b.rev) && b.rev != was.rev
+              && b.itemId == itemId && changed(b.startDay, b.days, b.booked - was.booked);
+          }
+          // Exactly the booking's days change, each by its quantity, never above what is usable.
+          // Rules cannot loop, so the days are written out: 21 is what fits in the limit of
+          // 1,000 evaluated expressions (tests/rules/reservations.test.ts books that many).
+          function changed(start, n, q) {
+            let after = request.resource.data.days;
+            let before = resource == null ? {} : resource.data.days;
+            let i = get(item()).data;
+            // Freeing days is always allowed, even after damage lowered what is usable.
+            let cap = q < 0 ? 100000000 : i.total - i.damaged;
+            return n <= 21 && after.diff(before).affectedKeys().size() == n
+              && (n <= 0 || (after[string(start + 0)] == before.get(string(start + 0), 0) + q && after[string(start + 0)] <= cap))
+              && (n <= 1 || (after[string(start + 1)] == before.get(string(start + 1), 0) + q && after[string(start + 1)] <= cap))
+              && (n <= 2 || (after[string(start + 2)] == before.get(string(start + 2), 0) + q && after[string(start + 2)] <= cap))
+              && (n <= 3 || (after[string(start + 3)] == before.get(string(start + 3), 0) + q && after[string(start + 3)] <= cap))
+              && (n <= 4 || (after[string(start + 4)] == before.get(string(start + 4), 0) + q && after[string(start + 4)] <= cap))
+              && (n <= 5 || (after[string(start + 5)] == before.get(string(start + 5), 0) + q && after[string(start + 5)] <= cap))
+              && (n <= 6 || (after[string(start + 6)] == before.get(string(start + 6), 0) + q && after[string(start + 6)] <= cap))
+              && (n <= 7 || (after[string(start + 7)] == before.get(string(start + 7), 0) + q && after[string(start + 7)] <= cap))
+              && (n <= 8 || (after[string(start + 8)] == before.get(string(start + 8), 0) + q && after[string(start + 8)] <= cap))
+              && (n <= 9 || (after[string(start + 9)] == before.get(string(start + 9), 0) + q && after[string(start + 9)] <= cap))
+              && (n <= 10 || (after[string(start + 10)] == before.get(string(start + 10), 0) + q && after[string(start + 10)] <= cap))
+              && (n <= 11 || (after[string(start + 11)] == before.get(string(start + 11), 0) + q && after[string(start + 11)] <= cap))
+              && (n <= 12 || (after[string(start + 12)] == before.get(string(start + 12), 0) + q && after[string(start + 12)] <= cap))
+              && (n <= 13 || (after[string(start + 13)] == before.get(string(start + 13), 0) + q && after[string(start + 13)] <= cap))
+              && (n <= 14 || (after[string(start + 14)] == before.get(string(start + 14), 0) + q && after[string(start + 14)] <= cap))
+              && (n <= 15 || (after[string(start + 15)] == before.get(string(start + 15), 0) + q && after[string(start + 15)] <= cap))
+              && (n <= 16 || (after[string(start + 16)] == before.get(string(start + 16), 0) + q && after[string(start + 16)] <= cap))
+              && (n <= 17 || (after[string(start + 17)] == before.get(string(start + 17), 0) + q && after[string(start + 17)] <= cap))
+              && (n <= 18 || (after[string(start + 18)] == before.get(string(start + 18), 0) + q && after[string(start + 18)] <= cap))
+              && (n <= 19 || (after[string(start + 19)] == before.get(string(start + 19), 0) + q && after[string(start + 19)] <= cap))
+              && (n <= 20 || (after[string(start + 20)] == before.get(string(start + 20), 0) + q && after[string(start + 20)] <= cap));
+          }
+        }
+
+        // What someone saw on the shelf. It never changes the stock.
+        match /checks/{checkId} {
+          allow read: if isGroupLeader() || (leadsUnits() && get(item()).data.unitIds.hasAny(myAccess().unitIds))
+            || manages(get(item()).data) || checksFor(resource.data.unitId);
+          allow create: if (request.resource.data.unitId == null
+                ? manages(get(item()).data)
+                : checksFor(request.resource.data.unitId) && request.resource.data.unitId in get(item()).data.unitIds)
+            && request.resource.data.keys().hasOnly(['checkedBy', 'unitId', 'condition', 'countedQty', 'date', 'note'])
+            && request.resource.data.keys().hasAll(['checkedBy', 'unitId', 'condition', 'countedQty', 'date', 'note'])
+            && request.resource.data.checkedBy == request.auth.uid
+            && request.resource.data.condition in ['good', 'damaged', 'needsReplacement']
+            && isCount(request.resource.data.countedQty)
+            && request.resource.data.note is string && request.resource.data.note.size() <= 200
+            && request.resource.data.date == request.time;
+          allow update, delete: if false;
+        }
+      }
+
+      // What a unit (or, with no unit, the whole group) plans to do: a materials list, and who
+      // is registered. The list is a checklist only: stock is held by reservations and requests.
+      match /activities/{activityId} {
+        function activity() { return /databases/$(database)/documents/groups/mls/activities/$(activityId); }
+        function registration(id) { return /databases/$(database)/documents/groups/mls/activities/$(activityId)/registrations/$(id); }
+        function changedKeys() { return request.resource.data.diff(resource.data).affectedKeys(); }
+        // 1 when this write takes a place, -1 when it frees one.
+        function places(id) {
+          return (getAfter(registration(id)).data.status == 'registered' ? 1 : 0)
+            - (exists(registration(id)) && get(registration(id)).data.status == 'registered' ? 1 : 0);
+        }
+        function validActivity() {
+          let d = request.resource.data;
+          let required = ['title', 'unitId', 'fromDate', 'toDate', 'place', 'lines', 'state', 'createdBy', 'updatedAt',
+                          'capacity', 'count', 'lastMember'];
+          let sections = ['programme', 'materials', 'budget', 'menu', 'participants', 'documents', 'tasks', 'bilan'];
+          let subUnit = d.get('subUnitId', null);
+          return d.keys().hasOnly(required.concat(['typeId', 'subUnitId', 'sections', 'ready', 'driveUrl', 'leads', 'archived', 'sourceId', 'startTime', 'endTime']))
+            && d.keys().hasAll(required)
+            && isText(d.get('typeId', 'sortie'), 40)
+            && d.get('sections', []).hasOnly(sections) && d.get('ready', []).hasOnly(sections)
+            && (d.get('driveUrl', '') == '' || isDriveUrl(d.driveUrl))
+            && d.get('leads', '') is string && d.get('leads', '').size() <= 120
+            && d.get('archived', false) is bool
+            && d.get('startTime', '').size() <= 5 && d.get('endTime', '').size() <= 5
+            && (d.get('sourceId', null) == null || isText(d.sourceId, 40))
+            && (subUnit == null
+                || (d.unitId != null && get(/databases/$(database)/documents/groups/mls/subUnits/$(subUnit)).data.unitId == d.unitId))
+            && isText(d.title, 80) && d.place is string && d.place.size() <= 80
+            && d.fromDate is timestamp && d.toDate is timestamp && d.toDate >= d.fromDate
+            && d.lines is list && d.lines.size() <= 40
+            && d.state in ['draft', 'preparation', 'scheduled', 'completed', 'cancelled', 'planned', 'done']
+            && (d.capacity == null || (d.capacity is int && d.capacity > 0 && d.capacity <= 1000))
+            && d.count is int && d.count >= 0
+            && d.updatedAt == request.time
+            && (d.unitId == null || exists(/databases/$(database)/documents/groups/mls/units/$(d.unitId)));
+        }
+        // The counter moves only with the one registration it names.
+        function counts() {
+          let d = request.resource.data;
+          return hasAccess() && changedKeys().hasOnly(['count', 'lastMember', 'updatedAt'])
+            && d.updatedAt == request.time
+            && d.count - resource.data.count == places(d.lastMember) && d.count != resource.data.count
+            && (d.count < resource.data.count || resource.data.capacity == null || d.count <= resource.data.capacity);
+        }
+        // A group-wide activity concerns every chief; a unit's only its own; a CP sees their
+        // patrouille's camps and days, which only a Troupe has.
+        allow read: if seesActivity(resource.data);
+        allow create: if validActivity()
+          && (runs(request.resource.data.unitId)
+              || (cpActivity(request.resource.data) && request.resource.data.unitId == myAccess().unitIds[0]
+                  && get(/databases/$(database)/documents/groups/mls/units/$(request.resource.data.unitId)).data.type == 'Troupe'))
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.count == 0;
+        // Cheapest tests first: every expression counts towards the rules' limit.
+        allow update: if (!changedKeys().hasAny(['count', 'lastMember'])
+            ? (request.resource.data.unitId == resource.data.unitId
+                && request.resource.data.createdBy == resource.data.createdBy
+                // Places cannot be cut below the number already taken.
+                && (!changedKeys().hasAny(['capacity']) || request.resource.data.capacity == null
+                    || request.resource.data.capacity >= resource.data.count)
+                && (runs(resource.data.unitId)
+                    || (cpActivity(resource.data) && cpActivity(request.resource.data)
+                        && request.resource.data.subUnitId == resource.data.subUnitId))
+                && validActivity())
+            : counts());
+        allow delete: if false;
+
+        // Links to Google Drive. Removing one removes only the link.
+        match /documents/{documentId} {
+          function parent() { return get(activity()).data; }
+          function canPrepare() { return runs(parent().unitId) || cpActivity(parent()); }
+          allow read: if seesActivity(parent());
+          allow create, update: if canPrepare() && validDocument();
+          allow delete: if canPrepare();
+
+          function validDocument() {
+            let d = request.resource.data;
+            let fields = ['title', 'url', 'category', 'section', 'note', 'updatedBy', 'updatedAt'];
+            return d.keys().hasOnly(fields.concat(['reused'])) && d.keys().hasAll(fields)
+              && d.get('reused', false) is bool
+              && isText(d.title, 80) && isDriveUrl(d.url)
+              && d.category in ['games', 'programme', 'songs', 'budget', 'menu', 'other']
+              && (d.section == null
+                  || d.section in ['programme', 'materials', 'budget', 'menu', 'participants', 'tasks', 'bilan'])
+              && d.note is string && d.note.size() <= 300
+              && d.updatedBy == request.auth.uid && d.updatedAt == request.time;
+          }
+        }
+
+        // The plan of each day. Overlaps are flagged by the app: rules cannot search.
+        match /programme/{entryId} {
+          function parent() { return get(activity()).data; }
+          function canPrepare() { return runs(parent().unitId) || cpActivity(parent()); }
+          allow read: if seesActivity(parent());
+          allow create, update: if canPrepare() && validEntry();
+          allow delete: if canPrepare();
+
+          function validEntry() {
+            let d = request.resource.data;
+            let fields = ['day', 'start', 'end', 'typeId', 'title', 'description', 'leads', 'place', 'equipment',
+                          'documentIds', 'notes', 'updatedBy', 'updatedAt'];
+            return d.keys().hasOnly(fields.concat(['status'])) && d.keys().hasAll(fields)
+              && d.get('status', '') in ['', 'done', 'skipped']
+              && d.day is int && d.day >= 0 && d.day <= 60
+              && d.start is string && d.start.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+              && d.end is string && d.end.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$') && d.end > d.start
+              && isText(d.title, 80) && d.typeId is string && d.typeId.size() <= 40
+              && d.description is string && d.description.size() <= 1000
+              && d.leads is string && d.leads.size() <= 120
+              && d.place is string && d.place.size() <= 80
+              && d.notes is string && d.notes.size() <= 500
+              && d.equipment is list && d.equipment.size() <= 15
+              && d.documentIds is list && d.documentIds.size() <= 10
+              && d.updatedBy == request.auth.uid && d.updatedAt == request.time;
+          }
+        }
+
+        // Money: the unit's chiefs, and the Chef de Groupe to look. A group activity's is the Chef's.
+        match /budget/{lineId} {
+          allow read: if isGroupLeader() || canManageUnit(get(activity()).data.unitId);
+          allow delete: if runs(get(activity()).data.unitId);
+          allow create, update: if runs(get(activity()).data.unitId) && validLine();
+
+          function validLine() {
+            let d = request.resource.data;
+            let fields = ['kind', 'categoryId', 'description', 'currency', 'estimated', 'actual', 'responsible', 'docUrl',
+                          'updatedBy', 'updatedAt'];
+            return d.keys().hasOnly(fields) && d.keys().hasAll(fields)
+              && d.kind in ['expense', 'income']
+              && d.categoryId is string && d.categoryId.size() <= 40
+              && isText(d.description, 120)
+              && d.currency in ['USD', 'LBP']
+              && d.estimated is int && d.estimated >= 0 && d.estimated <= 1000000000000
+              && (d.actual == null || (d.actual is int && d.actual >= 0 && d.actual <= 1000000000000))
+              && d.responsible is string && d.responsible.size() <= 80
+              && (d.docUrl == '' || isDriveUrl(d.docUrl))
+              && d.updatedBy == request.auth.uid && d.updatedAt == request.time;
+          }
+        }
+
+        // Menus carry prices, so they are read by leaders, not by a CP.
+        match /meals/{mealId} {
+          function parent() { return get(activity()).data; }
+          allow read: if isGroupLeader() || (leadsUnits()
+            && (parent().unitId == null || parent().unitId in myAccess().unitIds));
+          allow create, update: if runs(parent().unitId) && validMeal();
+          allow delete: if runs(parent().unitId);
+
+          function validMeal() {
+            let d = request.resource.data;
+            let fields = ['day', 'mealType', 'dish', 'people', 'ingredients', 'updatedBy', 'updatedAt'];
+            return d.keys().hasOnly(fields) && d.keys().hasAll(fields)
+              && d.day is int && d.day >= 0 && d.day <= 60
+              && isText(d.mealType, 40) && isText(d.dish, 80)
+              && (d.people == null || (d.people is int && d.people >= 0 && d.people <= 2000))
+              && d.ingredients is list && d.ingredients.size() <= 30
+              && d.updatedBy == request.auth.uid && d.updatedAt == request.time;
+          }
+        }
+
+        match /tasks/{taskId} {
+          function parent() { return get(activity()).data; }
+          function canPrepare() { return runs(parent().unitId) || cpActivity(parent()); }
+          allow read: if seesActivity(parent())
+            || (hasAccess() && resource.data.assigneeUid == request.auth.uid);
+          allow create: if canPrepare() && validTask();
+          // The person a task is given to may only tick it.
+          allow update: if validTask()
+            && (canPrepare()
+                || (hasAccess() && resource.data.assigneeUid == request.auth.uid
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'updatedBy', 'updatedAt'])));
+          allow delete: if canPrepare();
+
+          function validTask() {
+            let d = request.resource.data;
+            let fields = ['title', 'assigneeUid', 'assigneeName', 'deadline', 'done', 'section', 'updatedBy', 'updatedAt'];
+            return d.keys().hasOnly(fields) && d.keys().hasAll(fields)
+              && isText(d.title, 120)
+              && (d.assigneeUid == null || isText(d.assigneeUid, 128))
+              && d.assigneeName is string && d.assigneeName.size() <= 80
+              && (d.deadline == null || d.deadline is timestamp)
+              && d.done is bool
+              && (d.section == null
+                  || d.section in ['programme', 'materials', 'budget', 'menu', 'participants', 'documents', 'bilan'])
+              && d.updatedBy == request.auth.uid && d.updatedAt == request.time;
+          }
+        }
+
+        // The Bilan: one per activity, written afterwards and kept for later years.
+        match /review/{reviewId} {
+          function parent() { return get(activity()).data; }
+          allow read: if isGroupLeader() || (leadsUnits()
+            && (parent().unitId == null || parent().unitId in myAccess().unitIds));
+          allow create, update: if reviewId == 'bilan' && runs(parent().unitId)
+            && request.resource.data.keys().hasOnly(['feedback', 'worked', 'problems', 'recommendations', 'updatedBy', 'updatedAt'])
+            && request.resource.data.keys().hasAll(['feedback', 'worked', 'problems', 'recommendations', 'updatedBy', 'updatedAt'])
+            && request.resource.data.feedback is string && request.resource.data.feedback.size() <= 3000
+            && request.resource.data.worked is string && request.resource.data.worked.size() <= 3000
+            && request.resource.data.problems is string && request.resource.data.problems.size() <= 3000
+            && request.resource.data.recommendations is string && request.resource.data.recommendations.size() <= 3000
+            && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time;
+          allow delete: if false;
+        }
+
+        // One per member. Names and unit are kept as they were when registered.
+        match /registrations/{memberId} {
+          allow get: if resource == null ? hasAccess() : (isGroupLeader() || canManageUnit(resource.data.unitId));
+          allow list: if isGroupLeader() || canManageUnit(resource.data.unitId);
+          allow create, update: if validRegistration() && counted();
+          allow delete: if false;
+
+          function validRegistration() {
+            let d = request.resource.data;
+            let fields = ['memberId', 'name', 'unitId', 'status', 'updatedBy', 'updatedAt'];
+            let member = get(/databases/$(database)/documents/groups/mls/members/$(memberId)).data;
+            let event = get(activity()).data;
+            return d.keys().hasOnly(fields) && d.keys().hasAll(fields)
+              && d.memberId == memberId && isText(d.name, 121)
+              && d.status in ['registered', 'waitlisted', 'cancelled']
+              && d.updatedBy == request.auth.uid && d.updatedAt == request.time
+              && canManageUnit(d.unitId)
+              && (resource == null ? d.unitId == member.unitId : d.unitId == resource.data.unitId)
+              // Signing up needs a planned activity of the member's unit or of the group.
+              && (d.status == 'cancelled'
+                    || (event.state in ['preparation', 'scheduled', 'planned'] && member.active
+                        && (event.unitId == null || event.unitId == d.unitId)
+                        && (event.get('subUnitId', null) == null || member.subUnitId == event.subUnitId)));
+          }
+          function counted() {
+            let before = get(activity()).data.count;
+            let delta = (request.resource.data.status == 'registered' ? 1 : 0)
+              - (resource != null && resource.data.status == 'registered' ? 1 : 0);
+            return delta == 0
+              || (getAfter(activity()).data.lastMember == memberId && getAfter(activity()).data.count == before + delta);
+          }
+        }
+
+        // Consent and fees: never for CP/Sizainier, and apart from the registration.
+        match /private/{memberId} {
+          function payment(id) { return /databases/$(database)/documents/groups/mls/activities/$(activityId)/private/$(memberId)/payments/$(id); }
+          allow get: if resource == null ? hasAccess() && myAccess().role != 'subUnitLeader' : (isGroupLeader() || canManageUnit(resource.data.unitId));
+          allow list: if isGroupLeader() || canManageUnit(resource.data.unitId);
+          // A new record is empty, or starts with its first payment entry.
+          allow create: if validPrivate()
+            && (request.resource.data.lastPaymentId == null
+                  ? request.resource.data.paidUsdCents == 0 && request.resource.data.paidLbp == 0
+                  : !exists(payment(request.resource.data.lastPaymentId))
+                    && entry(getAfter(payment(request.resource.data.lastPaymentId)).data,
+                             request.resource.data.paidUsdCents, request.resource.data.paidLbp));
+          allow update: if validPrivate() && request.resource.data.unitId == resource.data.unitId && ledger();
+          allow delete: if false;
+
+          function isMoney(v) { return v is int && v >= 0 && v <= 1000000000000; }
+          function validPrivate() {
+            let d = request.resource.data;
+            let fields = ['unitId', 'consent', 'dueUsdCents', 'dueLbp', 'paidUsdCents', 'paidLbp', 'lastPaymentId', 'updatedBy', 'updatedAt'];
+            return d.keys().hasOnly(fields) && d.keys().hasAll(fields)
+              && canManageUnit(d.unitId)
+              && getAfter(registration(memberId)).data.unitId == d.unitId
+              && d.consent in ['pending', 'received', 'declined']
+              && isMoney(d.dueUsdCents) && isMoney(d.dueLbp) && isMoney(d.paidUsdCents) && isMoney(d.paidLbp)
+              && d.updatedBy == request.auth.uid && d.updatedAt == request.time;
+          }
+          // What is paid only changes with a new payment or refund entry, by its amount.
+          function ledger() {
+            let d = request.resource.data;
+            let before = resource.data;
+            return (d.paidUsdCents == before.paidUsdCents && d.paidLbp == before.paidLbp && d.lastPaymentId == before.lastPaymentId)
+              || (!exists(payment(d.lastPaymentId))
+                  && entry(getAfter(payment(d.lastPaymentId)).data, d.paidUsdCents - before.paidUsdCents, d.paidLbp - before.paidLbp));
+          }
+          function entry(p, usd, lbp) {
+            let signed = p.kind == 'refund' ? -p.amountMinor : p.amountMinor;
+            return p.currency == 'USD' ? usd == signed && lbp == 0 : lbp == signed && usd == 0;
+          }
+
+          // Append only.
+          match /payments/{paymentId} {
+            allow read: if isGroupLeader() || canManageUnit(get(/databases/$(database)/documents/groups/mls/activities/$(activityId)/private/$(memberId)).data.unitId);
+            allow create: if request.resource.data.keys().hasOnly(['currency', 'amountMinor', 'kind', 'note', 'actorUid', 'recordedAt'])
+              && request.resource.data.keys().hasAll(['currency', 'amountMinor', 'kind', 'note', 'actorUid', 'recordedAt'])
+              && request.resource.data.currency in ['USD', 'LBP']
+              && request.resource.data.kind in ['payment', 'refund']
+              && request.resource.data.amountMinor is int && request.resource.data.amountMinor > 0
+              && request.resource.data.note is string && request.resource.data.note.size() <= 200
+              && request.resource.data.actorUid == request.auth.uid
+              && request.resource.data.recordedAt == request.time
+              && getAfter(/databases/$(database)/documents/groups/mls/activities/$(activityId)/private/$(memberId)).data.lastPaymentId == paymentId;
+            allow update, delete: if false;
+          }
+        }
+      }
+
+      // Activity types and templates: chosen by every leader, written by the owner.
+      match /activityTypes/{typeId} {
+        allow read: if isManager() || hasAccess();
+        allow create, update: if isOwner()
+          && request.resource.data.keys().hasOnly(['label', 'category', 'sections', 'cover', 'order', 'active'])
+          && request.resource.data.keys().hasAll(['label', 'category', 'sections', 'cover', 'order', 'active'])
+          && isBilingual(request.resource.data.label)
+          && isText(request.resource.data.category, 40)
+          && request.resource.data.sections.hasOnly(['programme', 'materials', 'budget', 'menu', 'participants', 'documents', 'tasks', 'bilan'])
+          && (request.resource.data.cover == '' || isRef(request.resource.data.cover))
+          && request.resource.data.order is int && request.resource.data.active is bool;
+        allow delete: if false;
+      }
+      // Templates hold budget estimates and menu prices, so a CP does not read them.
+      match /activityTemplates/{templateId} {
+        allow read: if isManager() || leadsUnits();
+        allow create, update: if isManager()
+          && request.resource.data.keys().hasOnly(['name', 'typeId', 'content', 'updatedBy', 'updatedAt'])
+          && isText(request.resource.data.name, 80) && isText(request.resource.data.typeId, 40)
+          && request.resource.data.content is map
+          && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time;
+        allow delete: if isManager();
+      }
+
+      // Leaders' names, so that a task can be given to someone. Each writes their own.
+      match /directory/{uid} {
+        allow read: if isOwner() || hasAccess();
+        allow create, update: if request.auth != null && uid == request.auth.uid && (isOwner() || hasAccess())
+          && request.resource.data.keys().hasOnly(['name', 'unitIds', 'updatedAt'])
+          && request.resource.data.name == get(/databases/$(database)/documents/users/$(uid)).data.displayName
+          && request.resource.data.unitIds == (isOwner() ? [] : myAccess().unitIds)
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isManager();
+      }
+
+      // "We need…": what a unit is looking for. It need not be in any inventory.
+      match /needs/{needId} {
+        allow get: if resource == null && hasAccess();
+        allow read: if isGroupLeader() || leadsUnits();
+        allow create: if validNeed() && canManageUnit(request.resource.data.borrowerUnitId);
+        // The borrower withdraws it; for a named item, the owners' answer closes it too.
+        allow update: if (canManageUnit(resource.data.borrowerUnitId)
+              || (resource.data.itemId != null
+                  && !exists(/databases/$(database)/documents/groups/mls/loans/$(needId))
+                  // The answer itself, not some other loan written under the request's id.
+                  && existsAfter(/databases/$(database)/documents/groups/mls/loans/$(needId))
+                  && getAfter(/databases/$(database)/documents/groups/mls/loans/$(needId)).data.needId == needId))
+          && resource.data.state == 'open'
+          && request.resource.data.state == 'closed'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state']);
+        allow delete: if false;
+
+        // A request naming a listed item goes to its owners, under its real name and measure.
+        function namesItem(d) {
+          let i = get(/databases/$(database)/documents/groups/mls/inventory/$(d.itemId)).data;
+          return i.active && (i.unitIds.size() == 0 ? i.needsApproval : i.lendable)
+            && !(d.borrowerUnitId in i.unitIds)
+            && d.what == i.name && d.measure == i.measure && d.toUnitIds == i.unitIds;
+        }
+        function validNeed() {
+          let d = request.resource.data;
+          let fields = ['itemId', 'what', 'quantity', 'measure', 'fromDate', 'toDate', 'borrowerUnitId', 'toUnitIds', 'note',
+                        'requestedBy', 'createdAt', 'state'];
+          return d.keys().hasOnly(fields) && d.keys().hasAll(fields)
+            && isText(d.what, 80)
+            && d.measure in ['piece', 'box', 'pack', 'kg', 'l', 'm']
+            && d.quantity is int && d.quantity > 0 && d.quantity <= 100000000
+            && (d.measure in ['kg', 'l', 'm'] || d.quantity % 1000 == 0)
+            && d.fromDate is timestamp && d.toDate is timestamp && d.toDate >= d.fromDate
+            && exists(/databases/$(database)/documents/groups/mls/units/$(d.borrowerUnitId))
+            && d.toUnitIds is list && d.toUnitIds.size() <= 10
+            && d.note is string && d.note.size() <= 200
+            && (d.itemId == null || namesItem(d))
+            && d.requestedBy == request.auth.uid
+            && d.createdAt == request.time
+            && d.state == 'open';
+        }
+      }
+
+      // What is offered, reserved, lent or taken out. A loan of a listed item holds its days
+      // in the item's calendar ("booked"), and its figures move with the item's.
+      match /loans/{loanId} {
+        function leads(units) {
+          return (units.size() == 0 && isGroupLeader()) || (leadsUnits() && units.hasAny(myAccess().unitIds));
+        }
+        function itemAt(id) { return /databases/$(database)/documents/groups/mls/inventory/$(id); }
+        function needAt(id) { return /databases/$(database)/documents/groups/mls/needs/$(id); }
+        function dayOf(time) { return int(time.toMillis() / 86400000); }
+        // The movement written with this change, on the item the loan comes from.
+        function movement(itemId) {
+          let id = getAfter(itemAt(itemId)).data.lastMoveId;
+          let path = /databases/$(database)/documents/groups/mls/inventory/$(itemId)/moves/$(id);
+          return !exists(path) && getAfter(path).data.loanId == loanId ? getAfter(path).data : null;
+        }
+        // A loan holds days while it is reserved or out, for what is not back yet.
+        function held(d) {
+          return d.itemId != null && d.state in ['reserved', 'open', 'partial']
+            ? d.quantityOut - d.quantityReturned - d.quantityLost : 0;
+        }
+        // "booked" says so, and any change to it reaches the calendar in the same write.
+        function inCalendar(d, booked, rev) {
+          return d.booked == held(d)
+            && (d.booked == booked
+                  ? d.rev == rev
+                  : d.rev == rev + 1
+                    && getAfter(/databases/$(database)/documents/groups/mls/inventory/$(d.itemId)/calendar/days).data.lastOp
+                       == loanId + ':' + string(d.rev));
+        }
+
+        // Looking up an id that is not there yet shows nothing.
+        allow get: if resource == null && hasAccess();
+        allow read: if isGroupLeader() || (leadsUnits()
+          && (resource.data.borrowerUnitId in myAccess().unitIds || resource.data.lenderUnitIds.hasAny(myAccess().unitIds)));
+        allow create: if validShape()
+          && inCalendar(request.resource.data, 0, 0)
+          // A request's id is kept for its answer.
+          && (request.resource.data.needId != null ? validAnswer()
+              : !exists(needAt(loanId))
+                && (request.resource.data.state == 'reserved' ? validBooking() : validTaking()));
+        allow update: if inCalendar(request.resource.data, resource.data.booked, resource.data.rev)
+          && (resource.data.state == 'offered' ? validDecision()
+              : resource.data.state == 'reserved' ? validCollection() : validSettlement());
+        allow delete: if false;
+
+        function validShape() {
+          let d = request.resource.data;
+          let fields = ['needId', 'itemId', 'name', 'measure', 'lenderUnitIds', 'borrowerUnitId', 'quantityOut',
+                        'quantityReturned', 'quantityLost', 'createdBy', 'decidedBy', 'createdAt', 'checkoutAt',
+                        'expectedReturnAt', 'returnedAt', 'state', 'opIds', 'startDay', 'days', 'booked', 'rev'];
+          return d.keys().hasOnly(fields) && d.keys().hasAll(fields)
+            && isText(d.name, 80)
+            && d.lenderUnitIds is list && d.lenderUnitIds.size() <= 10
+            && d.quantityOut is int && d.quantityOut >= 0 && d.quantityOut <= 100000000
+            && (d.measure in ['kg', 'l', 'm'] || d.quantityOut % 1000 == 0)
+            && d.quantityReturned == 0 && d.quantityLost == 0
+            && d.createdBy == request.auth.uid
+            && d.createdAt == request.time
+            && (d.expectedReturnAt == null || d.expectedReturnAt is timestamp)
+            && d.returnedAt == null
+            && d.opIds == []
+            && d.startDay is int && d.days is int && d.booked is int && d.rev is int
+            // A listed item's days are real ones: not past, two years ahead at most.
+            && (d.itemId == null ? d.days == 0 && d.startDay == 0
+                : d.days >= 1 && d.days <= 21
+                  && d.startDay >= dayOf(request.time) - 1 && d.startDay <= dayOf(request.time) + 730);
+        }
+        // A unit answering a request. For free text: an offer, or "we cannot". For a named
+        // item: the owners reserve it at once, or refuse; there is one answer per request.
+        function validAnswer() {
+          let d = request.resource.data;
+          let need = get(needAt(d.needId)).data;
+          return need.state == 'open'
+            && d.borrowerUnitId == need.borrowerUnitId
+            && d.measure == need.measure
+            && d.expectedReturnAt == need.toDate
+            && (d.itemId == null
+                  || (d.startDay == dayOf(need.fromDate) && d.days == dayOf(need.toDate) - d.startDay + 1
+                      && d.name == get(itemAt(d.itemId)).data.name && d.measure == get(itemAt(d.itemId)).data.measure
+                      && d.lenderUnitIds == get(itemAt(d.itemId)).data.unitIds))
+            && d.checkoutAt == null
+            && leads(d.lenderUnitIds)
+            && !(need.borrowerUnitId in d.lenderUnitIds)
+            && (need.itemId == null
+                  ? d.decidedBy == null
+                    && (need.toUnitIds.size() == 0 || d.lenderUnitIds.hasAny(need.toUnitIds))
+                    && (d.itemId != null || (d.lenderUnitIds.size() == 1 && d.name == need.what))
+                    && ((d.state == 'offered' && d.quantityOut > 0) || (d.state == 'declined' && d.quantityOut == 0 && d.itemId == null))
+                  : loanId == d.needId && d.itemId == need.itemId && d.decidedBy == request.auth.uid
+                    && d.quantityOut <= need.quantity
+                    && ((d.state == 'reserved' && d.quantityOut > 0) || (d.state == 'declined' && d.quantityOut == 0)));
+        }
+        // Set aside ahead of time for one's own activity: own or shared equipment, or group
+        // stock that needs no approval. Anything else goes through a request.
+        function validBooking() {
+          let d = request.resource.data;
+          let item = get(itemAt(d.itemId)).data;
+          return d.itemId != null && item.active && d.quantityOut > 0
+            && d.name == item.name && d.measure == item.measure && d.lenderUnitIds == item.unitIds
+            && exists(/databases/$(database)/documents/groups/mls/units/$(d.borrowerUnitId))
+            && canManageUnit(d.borrowerUnitId)
+            && (d.borrowerUnitId in item.unitIds || (item.unitIds.size() == 0 && !item.needsApproval))
+            && d.decidedBy == request.auth.uid && d.checkoutAt == null
+            && d.expectedReturnAt is timestamp && dayOf(d.expectedReturnAt) == d.startDay + d.days - 1;
+        }
+        // Taken straight out of a listed item; its movement decides who may.
+        function validTaking() {
+          let d = request.resource.data;
+          let item = getAfter(itemAt(d.itemId)).data;
+          return d.state == 'open' && d.quantityOut > 0
+            && d.name == item.name && d.measure == item.measure && d.lenderUnitIds == item.unitIds
+            && exists(/databases/$(database)/documents/groups/mls/units/$(d.borrowerUnitId))
+            && d.decidedBy == request.auth.uid
+            && d.checkoutAt == request.time
+            && d.expectedReturnAt is timestamp && dayOf(d.expectedReturnAt) == d.startDay + d.days - 1
+            && d.startDay <= dayOf(request.time) + 1
+            && movement(d.itemId).type == 'checkout';
+        }
+        // The borrower accepts an offer (which reserves it), or either side turns it down.
+        function validDecision() {
+          let d = request.resource.data;
+          let before = resource.data;
+          return d.decidedBy == request.auth.uid
+            && d.diff(before).affectedKeys().hasOnly(['state', 'decidedBy', 'booked', 'rev'])
+            && (d.state == 'reserved'
+                  ? canManageUnit(before.borrowerUnitId)
+                  : d.state == 'declined' && (canManageUnit(before.borrowerUnitId) || leads(before.lenderUnitIds)));
+        }
+        // Whoever hands it over: the owners, or the borrower for free group stock.
+        function freeGroupStock(d) {
+          return d.lenderUnitIds.size() == 0 && canManageUnit(d.borrowerUnitId)
+            && !get(itemAt(d.itemId)).data.needsApproval;
+        }
+        // A reservation is handed over, or cancelled.
+        function validCollection() {
+          let d = request.resource.data;
+          let before = resource.data;
+          return d.state == 'open'
+            ? d.diff(before).affectedKeys().hasOnly(['state', 'checkoutAt'])
+              && d.checkoutAt == request.time
+              && (leads(before.lenderUnitIds) || (before.itemId != null && freeGroupStock(before)))
+              // Not before the reserved days, nor after them.
+              && (before.itemId == null
+                    || (dayOf(request.time) >= before.startDay - 1 && dayOf(request.time) <= before.startDay + before.days
+                        && movement(before.itemId).type == 'checkout'))
+            : d.state == 'cancelled'
+              && d.diff(before).affectedKeys().hasOnly(['state', 'booked', 'rev'])
+              && (canManageUnit(before.borrowerUnitId) || leads(before.lenderUnitIds));
+        }
+        function validSettlement() {
+          let d = request.resource.data;
+          let before = resource.data;
+          let returned = d.quantityReturned - before.quantityReturned;
+          let lost = d.quantityLost - before.quantityLost;
+          let left = d.quantityOut - d.quantityReturned - d.quantityLost;
+          return before.state in ['open', 'partial']
+            && d.diff(before).affectedKeys().hasOnly(['quantityReturned', 'quantityLost', 'returnedAt', 'state', 'opIds', 'booked', 'rev'])
+            // Each return carries a new operation id.
+            && d.opIds.size() == before.opIds.size() + 1 && d.opIds.size() <= 100
+            && d.opIds.hasAll(before.opIds) && !(d.opIds[before.opIds.size()] in before.opIds)
+            && d.quantityReturned is int && d.quantityLost is int
+            // Exactly one of the two grows.
+            && ((returned > 0 && lost == 0) || (lost > 0 && returned == 0))
+            && (d.measure in ['kg', 'l', 'm'] || (returned + lost) % 1000 == 0)
+            && left >= 0
+            && d.state == (left == 0 ? 'closed' : 'partial')
+            && (left == 0 ? d.returnedAt is timestamp : d.returnedAt == null)
+            && (before.itemId == null
+                  ? leads(before.lenderUnitIds)
+                  : movement(before.itemId).type == (returned > 0 ? 'return' : 'lost')
+                    && movement(before.itemId).quantity == returned + lost);
+        }
+      }
+
+      // Three branches, each with its own kind of sub-unit. Names carry the kind,
+      // for example "Troupe Mousquetaires" or "Meute Bagheera".
+      // ---- Announcements, the shared calendar and leaders' photographs ----
+
+      match /announcements/{announcementId} {
+        function announcement() { return get(/databases/$(database)/documents/groups/mls/announcements/$(announcementId)).data; }
+        // A CP only receives what their own chiefs address to them. An assistant is a chief.
+        function forMe(a) {
+          return hasAccess() && a.publishAt <= request.time
+            && (myAccess().role == 'subUnitLeader'
+                  ? a.get('forCps', false) == true && a.unitIds.hasAny(myAccess().unitIds)
+                  : a.everyone == true || a.unitIds.hasAny(myAccess().unitIds)
+                    || a.roles.hasAny(myAccess().role == 'assistantUnitLeader' ? ['unitLeader', 'assistantUnitLeader'] : [myAccess().role]));
+        }
+        // The Chef de Groupe never writes to CPs. A unit's chiefs write to the CPs of their own
+        // units and to nobody else; they may still take down what is only for their units.
+        function mayManage(d) {
+          return (isGroupLeader() && d.get('forCps', false) == false && !d.roles.hasAny(['subUnitLeader']))
+            || (leadsUnits() && d.everyone == false && d.roles.size() == 0 && d.unitIds.size() >= 1
+                && myAccess().unitIds.hasAll(d.unitIds));
+        }
+        function mayWrite(d) {
+          return mayManage(d) && (isGroupLeader() || d.get('forCps', false) == true);
+        }
+        // Signed by whoever wrote it first, and never re-signed.
+        function signed(d) {
+          return d.authorUid == request.auth.uid && d.authorRole == myAccess().role
+            && d.authorName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.displayName;
+        }
+        function sameSignature(d) {
+          return d.get('authorUid', '') == resource.data.get('authorUid', '')
+            && d.get('authorName', '') == resource.data.get('authorName', '')
+            && d.get('authorRole', '') == resource.data.get('authorRole', '');
+        }
+        allow read: if isGroupLeader() || forMe(resource.data) || mayManage(resource.data);
+        allow create: if mayWrite(request.resource.data) && signed(request.resource.data) && validAnnouncement();
+        allow update: if mayManage(resource.data) && mayWrite(request.resource.data) && sameSignature(request.resource.data)
+          && validAnnouncement();
+        allow delete: if mayManage(resource.data);
+
+        function validAnnouncement() {
+          let d = request.resource.data;
+          let fields = ['title', 'message', 'priority', 'category', 'pinned', 'needsAck', 'picture', 'link',
+                        'publishAt', 'expiresOn', 'everyone', 'unitIds', 'roles', 'updatedBy', 'updatedAt'];
+          return d.keys().hasOnly(fields.concat(['forCps', 'authorUid', 'authorName', 'authorRole', 'target'])) && d.keys().hasAll(fields)
+            && d.get('forCps', false) is bool
+            // A path inside this site only: never another address.
+            && d.get('target', '') is string && d.get('target', '').size() <= 200
+            && d.get('target', '').matches('^(/[A-Za-z0-9_?=&-]+)*$')
+            && isText(d.title, 80) && isText(d.message, 2000)
+            && d.priority in ['normal', 'important', 'urgent']
+            && d.category is string && d.category.size() <= 40
+            && d.pinned is bool && d.needsAck is bool
+            && d.picture is string && d.picture.size() <= 40
+            && (d.link == '' || (d.link is string && d.link.size() <= 500 && d.link.matches('^https://[^ ]+$')))
+            && d.publishAt is timestamp && (d.expiresOn == null || d.expiresOn is timestamp)
+            && validAudience(d)
+            && d.updatedBy == request.auth.uid && d.updatedAt == request.time;
+        }
+
+        match /acks/{uid} {
+          allow read: if isGroupLeader() || mayWrite(announcement()) || (hasAccess() && uid == request.auth.uid);
+          allow create, update: if hasAccess() && uid == request.auth.uid
+            && (isGroupLeader() || forMe(announcement()) || mayWrite(announcement()))
+            && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
+        }
+      }
+
+      match /calendarEvents/{eventId} {
+        allow read: if isGroupLeader() || (hasAccess() && (
+             resource.data.everyone == true
+          || resource.data.unitIds.hasAny(myAccess().unitIds)
+          || resource.data.roles.hasAny(myAccess().role == 'assistantUnitLeader' ? ['unitLeader', 'assistantUnitLeader'] : [myAccess().role])
+          || (myAccess().role in ['unitLeader', 'assistantUnitLeader'] && resource.data.unitId in myAccess().unitIds)
+          || (myAccess().role == 'subUnitLeader' && resource.data.subUnitId in myAccess().subUnitIds)
+        ));
+        allow create: if validEvent() && mayPlan(request.resource.data) && request.resource.data.createdBy == request.auth.uid;
+        allow update: if validEvent() && mayPlan(resource.data) && mayPlan(request.resource.data)
+          && request.resource.data.createdBy == resource.data.createdBy;
+        allow delete: if mayPlan(resource.data);
+
+        // The Chef de Groupe plans what belongs to no unit; a unit's chiefs plan for their unit;
+        // a CP for their sous-unité, if the owner allows it.
+        function mayPlan(d) {
+          return (isGroupLeader() && d.unitId == null) || (hasAccess() && d.everyone == false && d.roles.size() == 0 && d.unitId in myAccess().unitIds
+            && ((myAccess().role in ['unitLeader', 'assistantUnitLeader'] && d.unitIds.hasOnly([d.unitId]))
+              || (myAccess().role == 'subUnitLeader' && d.unitIds.size() == 0 && d.subUnitId in myAccess().subUnitIds
+                  && get(/databases/$(database)/documents/platformConfig/runtime).data.configuration.get('home', {}).get('subUnitEvents', false) == true)));
+        }
+        function validEvent() {
+          let d = request.resource.data;
+          let fields = ['title', 'type', 'fromDate', 'toDate', 'startTime', 'endTime', 'description', 'place', 'lead',
+                        'unitId', 'subUnitId', 'everyone', 'unitIds', 'roles', 'repeat', 'until', 'reminderDays',
+                        'driveUrl', 'activityId', 'createdBy', 'updatedBy', 'updatedAt'];
+          return d.keys().hasOnly(fields) && d.keys().hasAll(fields)
+            && isText(d.title, 80) && isText(d.type, 40)
+            && d.fromDate is timestamp && d.toDate is timestamp && d.toDate >= d.fromDate
+            && ((d.startTime == '' && d.endTime == '')
+                || (d.startTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$') && d.endTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+                    && (d.toDate > d.fromDate || d.endTime > d.startTime)))
+            && d.description is string && d.description.size() <= 1000
+            && d.place is string && d.place.size() <= 80
+            && d.lead is string && d.lead.size() <= 80
+            && (d.unitId == null || d.unitId is string)
+            && (d.subUnitId == null || get(/databases/$(database)/documents/groups/mls/subUnits/$(d.subUnitId)).data.unitId == d.unitId)
+            && d.repeat in ['none', 'weekly', 'biweekly', 'monthly']
+            && (d.until == null || (d.until is timestamp && d.until >= d.fromDate))
+            && (d.reminderDays == null || (d.reminderDays is int && d.reminderDays >= 0 && d.reminderDays <= 30))
+            && (d.driveUrl == '' || isDriveUrl(d.driveUrl))
+            && (d.activityId == null || isText(d.activityId, 40))
+            && validAudience(d)
+            && d.updatedBy == request.auth.uid && d.updatedAt == request.time;
+        }
+      }
+
+      // Unlike brand logos, never readable without an approved account.
+      match /pictures/{pictureId} {
+        allow get: if isOwner() || hasAccess();
+        allow list: if isManager();
+        allow delete: if isManager() || (leadsUnits() && resource.data.createdBy == request.auth.uid);
+        allow create: if (isManager() || leadsUnits())
+          && request.resource.data.keys().hasOnly(['data', 'sizeBytes', 'width', 'height', 'consent', 'createdBy', 'createdAt'])
+          && request.resource.data.consent == true
+          && request.resource.data.data is string && request.resource.data.data.size() <= 204800
+          && request.resource.data.data.matches('^data:image/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$')
+          && request.resource.data.sizeBytes is int && request.resource.data.sizeBytes <= 153600
+          && request.resource.data.width <= 2000 && request.resource.data.height <= 2000
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time;
+      }
+
+      // Profile pictures: each account writes only its own. A manager may look at or remove one.
+      match /avatars/{uid} {
+        // Leaders see each other's picture, as beside an announcement. Only managers may list them.
+        allow get: if (signedIn() && request.auth.uid == uid) || hasAccess() || isManager();
+        allow list: if isManager();
+        allow delete: if (hasAccess() && request.auth.uid == uid) || isManager();
+        allow create, update: if (hasAccess() || isOwner()) && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['data', 'updatedAt'])
+          && request.resource.data.keys().hasAll(['data', 'updatedAt'])
+          && request.resource.data.data is string && request.resource.data.data.size() <= 60000
+          && request.resource.data.data.matches('^data:image/(webp|jpeg);base64,[A-Za-z0-9+/=]+$')
+          && request.resource.data.updatedAt == request.time;
+      }
+
+      match /units/{unitId} {
+        // Unit chiefs see every unit's name, to know whose equipment they can ask for.
+        // The platform owner needs the names to give accounts their unit.
+        allow get: if isManager() || leadsUnits() || (hasAccess() && unitId in myAccess().unitIds);
+        allow list: if isManager() || leadsUnits();
+        allow create: if isGroupLeader() && validUnit();
+        // The branch of a unit never changes: its sub-units depend on it.
+        allow update: if isGroupLeader() && validUnit() && request.resource.data.type == resource.data.type;
+        allow delete: if false;
+
+        function validUnit() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['name', 'type', 'sex', 'order', 'active'])
+            && d.keys().hasAll(['name', 'type', 'sex', 'order', 'active'])
+            // A unit is all boys or all girls.
+            && d.sex in ['M', 'F']
+            && d.type in ['Meute', 'Troupe', 'Clan']
+            && isText(d.name, 80) && d.name.matches(d.type + ' .*[^ ].*')
+            && d.order is int
+            && d.active is bool;
+        }
+      }
+
+      match /subUnits/{subUnitId} {
+        allow read: if isManager() || canManageUnit(resource.data.unitId)
+          || (isCp() && subUnitId in myAccess().subUnitIds);
+        allow create: if validSubUnit() && canManageUnit(request.resource.data.unitId);
+        allow update: if validSubUnit() && canManageUnit(resource.data.unitId) && request.resource.data.unitId == resource.data.unitId;
+        allow delete: if false;
+
+        function kindFor(branch) {
+          return branch == 'Meute' ? 'Sizaine' : (branch == 'Troupe' ? 'Patrouille' : 'Équipe');
+        }
+        function validSubUnit() {
+          let d = request.resource.data;
+          return d.keys().hasOnly(['unitId', 'name', 'type', 'order', 'active'])
+            && d.keys().hasAll(['unitId', 'name', 'type', 'order', 'active'])
+            && d.type == kindFor(get(/databases/$(database)/documents/groups/mls/units/$(d.unitId)).data.type)
+            && isText(d.name, 80) && d.name.matches(d.type + ' .*[^ ].*')
+            && d.order is int
+            && d.active is bool;
+        }
+      }
+    }
+  }
+}

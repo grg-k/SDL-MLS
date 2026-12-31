@@ -1,0 +1,30 @@
+{
+  "brand": {
+    "blue": "#064B83",
+    "green": "#107E3F",
+    "red": "#E51D25",
+    "gold": "#F7B600"
+  },
+  "semantic": {
+    "primary": "#064B83",
+    "primaryDark": "#063866",
+    "positive": "#107E3F",
+    "negative": "#B71C25",
+    "warning": "#F7B600",
+    "warningText": "#5B4300",
+    "ink": "#142B40",
+    "muted": "#536779",
+    "background": "#F3F6F9",
+    "surface": "#FFFFFF",
+    "border": "#DCE5ED"
+  },
+  "typography": {
+    "fontFamily": "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+    "body": "15px",
+    "heading": "28px"
+  },
+  "spacing": [4, 8, 12, 16, 24, 32, 40],
+  "radius": {"panel": 14, "button": 9, "pill": 999},
+  "layout": {"sidebarWidth": 240, "maxContentWidth": 1440, "mobileBreakpoint": 800},
+  "note": "Visual approximations from supplied artwork; verify actual source pixels before final release."
+}

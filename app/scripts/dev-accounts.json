@@ -1,0 +1,78 @@
+{
+  "note": "Fictional accounts for the local emulators only. These values work nowhere else.",
+  "password": "fictional-local-only",
+  "accounts": [
+    {
+      "key": "owner",
+      "email": "owner@example.test",
+      "name": "Olivia Owner",
+      "provider": "google"
+    },
+    {
+      "key": "groupLeader",
+      "email": "group@example.test",
+      "name": "Georges Groupe",
+      "role": "groupLeader",
+      "unitIds": [],
+      "subUnitIds": []
+    },
+    {
+      "key": "unitLeader",
+      "email": "unit@example.test",
+      "name": "Ursula Unité",
+      "role": "unitLeader",
+      "unitIds": [
+        "troupe"
+      ],
+      "subUnitIds": []
+    },
+    {
+      "key": "assistant",
+      "email": "assistant@example.test",
+      "name": "Amir Assistant",
+      "role": "assistantUnitLeader",
+      "unitIds": [
+        "troupe"
+      ],
+      "subUnitIds": []
+    },
+    {
+      "key": "clanLeader",
+      "email": "clan@example.test",
+      "name": "Carla Clan",
+      "role": "unitLeader",
+      "unitIds": [
+        "clan"
+      ],
+      "subUnitIds": []
+    },
+    {
+      "key": "subUnitLeader",
+      "email": "patrol@example.test",
+      "name": "Paul Patrouille",
+      "role": "subUnitLeader",
+      "unitIds": [
+        "troupe"
+      ],
+      "subUnitIds": [
+        "aigles"
+      ]
+    },
+    {
+      "key": "pending",
+      "email": "pending@example.test",
+      "name": "Pia Pending"
+    },
+    {
+      "key": "disabled",
+      "email": "disabled@example.test",
+      "name": "Didier Désactivé",
+      "role": "unitLeader",
+      "unitIds": [
+        "clan"
+      ],
+      "subUnitIds": [],
+      "enabled": false
+    }
+  ]
+}
