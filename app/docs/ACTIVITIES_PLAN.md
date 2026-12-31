@@ -1,3 +1,5 @@
+> **Historical document.** It records the plan or review as of its date, not the app today. See [README.md](../README.md) and [PROGRESS.md](../PROGRESS.md).
+
 # Activities redesign: review and plan
 
 Status: **built 2026-12-29** (all eight stages; see PROGRESS.md). Approved the same day with the choices below. Phases 7 and 8 committed and merged (61 unit, 152 permission tests).

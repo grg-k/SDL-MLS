@@ -1,3 +1,5 @@
+> **Historical document.** It records the plan or review as of its date, not the app today. See [README.md](../README.md) and [PROGRESS.md](../PROGRESS.md).
+
 # Groupe Mont La Salle: implementation plan
 
 Status: **approved 2026-12-28**, all five defaults in section 7 accepted. Current state: see `../PROGRESS.md`.

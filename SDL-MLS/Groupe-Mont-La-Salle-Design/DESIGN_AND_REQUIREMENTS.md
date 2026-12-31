@@ -1,3 +1,5 @@
+> **Historical document.** The original handoff, written before the app was built. Roles, layout and features have changed since: see `app/README.md`.
+
 # Design & implementation specification
 ## Groupe Mont La Salle — V1
 

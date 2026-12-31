@@ -1,3 +1,5 @@
+> **Historical document.** The original handoff, written before the app was built. Roles, layout and features have changed since: see `app/README.md`.
+
 # Groupe Mont La Salle — developer handoff
 
 This package prepares the project for future development. It contains a clickable layout mockup, design tokens, page/route specifications, Firestore data model, configuration contract and deployment/security acceptance criteria. It contains no live backend, authentication, real member data, or deployed app.

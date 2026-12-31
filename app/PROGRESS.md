@@ -2,13 +2,17 @@
 
 Read this first, then `docs/IMPLEMENTATION_PLAN.md`. The original handoff is in `../SDL-MLS/Groupe-Mont-La-Salle-Design/` (outside this repository).
 
-## Current state (2026-12-29)
+## Current state (2026-12-31)
 
-Phases 0 and 2 to 10 are built and tested on local emulators. **Nothing is deployed. Next: the owner's review, then a preview release (docs/RELEASE.md).**
-Owner decision (2026-12-28): no publishing until the platform is finished and tested locally. Phase 1 moves to just before release.
-Nothing is deployed. No Firebase project exists. No real data. Phases 0, 2 and 3 are committed; Phases 4, 5 and 6 are committed. There is no remote.
+Phases 0 and 2 to 10, the redesigns and the profile types are built, committed and run on local emulators. **Nothing is deployed. No Firebase project, no real data, no remote. Next: the owner's review, then a preview release (docs/RELEASE.md).**
 
-**Audit, 2026-12-29:** see docs/AUDIT.md (fixes, open points, what is unverified). 140 permission and 59 unit tests. Overdue loans still do not block reservations (open decision).
+- Current code: branch `ux-friendly`. `main` and the older branches are behind it.
+- Owner decision (2026-12-28): no publishing until the platform is finished and tested locally. Phase 1 moves to just before release.
+- Checked 2026-12-31: typecheck and 94 unit tests pass. Permission tests last recorded: 184 (2026-12-30).
+- The last full audit (docs/AUDIT.md) is from 2026-12-29 and predates the redesigns and the profile types.
+- Overdue loans still do not block reservations (open decision).
+
+Sections below the phase table are a dated log: each describes the app as it was then. Where they disagree, the later one wins. For what the app does now, see README.md.
 
 ## Approved decisions
 
@@ -143,20 +147,17 @@ Steps 1 (reservation calendar, repeat-safe entries) and 2 (item types, photos, h
 ## Known issues and follow-ups
 
 - `firebase-tools` is pinned to 15 because 16 requires Java 25. Upgrading means installing JDK 25.
-- `npm audit`: 7 moderate findings in development tools only; 0 in shipped dependencies. Recheck at each phase.
+- `npm audit`: recheck before release.
 - A pending request cannot be rejected, only ignored (or approved then disabled).
 - Rules check the shape of a role's scope, not that each unit id exists.
-- The audit log is recorded but has no screen yet (Phase 9).
-- Main bundle is about 320 KB gzipped, mostly Firebase. Fine for the 360 MB/day hosting limit; split it in Phase 10.
-- UI texts are bundled dictionaries; owner overrides arrive with config in Phase 3.
-- Recharts and Playwright are added when first needed (Phase 8 and Phase 10).
 - TypeScript 7 is in use; if editor tooling misbehaves, pin 6.
+- The open points at the end of "Profile types" below.
 
 ## Phase 7: registration, consent and fees (2026-12-29)
 
 Built: activities for one unit or the whole group, optional capacity with a waiting list, `/events/:id` with registration, parental consent, separate USD and LBP amounts due, payments and refunds, totals and CSV export. CP see activities and the number registered only. Data: `activities/{id}/registrations/{memberId}`, `activities/{id}/private/{memberId}` and its append-only `payments`. 148 permission and 59 unit tests; checked in the emulators at 375px.
 
-Not built yet (in the specification): event types, open/closed states, attendance link and check-in, PDF export. Also missing: editing title, dates or capacity; showing the payment history (it is recorded); automatic promotion from the waiting list; dashboard registration widgets.
+Not built at that stage (several were added by the Activities redesign below): event types, open/closed states, attendance link and check-in, PDF export. Also missing: editing title, dates or capacity; showing the payment history (it is recorded); automatic promotion from the waiting list; dashboard registration widgets.
 
 ## Activities redesign (docs/ACTIVITIES_PLAN.md, approved 2026-12-29)
 
@@ -199,7 +200,7 @@ Security, accessibility, mobile and load-size fixes: see the top of `docs/AUDIT.
 
 Added after the audit (2026-12-29): a warning when equipment is overdue, on the item page, the request and answer forms and activity materials (`lateOut` in `src/inventory/calendar.ts`). Browser check on the item page only, with a simulated figure.
 
-## Accueil redesign (branch `accueil-redesign`, 2026-12-29, not committed or deployed)
+## Accueil redesign (branch `accueil-redesign`, 2026-12-29, not deployed)
 
 - New Accueil (replaces the dashboard): photo header, announcement, next activity, next dates, "À faire", one "+ Ajouter" button, statistics closed by default. Sidebar regrouped; phone bottom bar.
 - Shared calendar (`/calendar`): activities, task deadlines and loan returns are read from their own records; only standalone events are stored (`calendarEvents`). Announcements (`/announcements`), Mode Terrain, `/admin/home`, opt-in offline storage per device (My account).
@@ -213,7 +214,7 @@ Limits
 - A running `npm run local` may keep older rules after `firestore.rules` changes (saves then fail with "Something went wrong"): restart it.
 - To publish later, deploy the rules and `firestore.indexes.json` together with the site.
 
-## UI redesign (branch `ui-redesign`, 2026-12-29, not merged or deployed)
+## UI redesign (branch `ui-redesign`, 2026-12-29, not deployed)
 
 - Presentation only: top bar with categorised menu (replaces the sidebar), design tokens in `src/theme/index.css`, new Accueil (photo header, urgent band, current or next activity, month calendar, news, responsibilities, figures, quick actions), restyled pages. No change to rules, indexes, data layer or dependencies.
 - Field Mode no longer replaces the homepage during an activity: it opens at `/dashboard?field=1`.

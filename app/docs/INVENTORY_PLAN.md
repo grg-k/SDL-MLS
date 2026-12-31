@@ -1,3 +1,5 @@
+> **Historical document.** It records the plan or review as of its date, not the app today. See [README.md](../README.md) and [PROGRESS.md](../PROGRESS.md).
+
 # Intendance redesign: review and plan
 
 Status: **approved 2026-12-29** with the defaults of section 3. Step 0 done (Phase 6 committed). Step 1 built and tested, see section 5.

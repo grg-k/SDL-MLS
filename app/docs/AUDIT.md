@@ -1,3 +1,5 @@
+> **Historical document.** It records the plan or review as of its date, not the app today. See [README.md](../README.md) and [PROGRESS.md](../PROGRESS.md).
+
 # Release audit, 2026-12-29 (Phase 10)
 
 Scope: the whole app after Phase 9. Same method and limit: a self-review by the author of the code, not an outside audit.

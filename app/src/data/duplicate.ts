@@ -1,4 +1,3 @@
-import { ACTIVITY_TYPES, findType } from '../activities/model'
 import { addDays, dayCount } from '../activities/plan'
 import { createActivity, newActivityId, type Activity } from './activities'
 import { addRecords, loadRecords, type Content } from './children'
@@ -93,5 +92,3 @@ export async function createFrom(uid: string, from: NewFrom, content: Content | 
   }
   return activity.id
 }
-
-export const defaultSections = (typeId: string) => findType(ACTIVITY_TYPES, typeId).sections

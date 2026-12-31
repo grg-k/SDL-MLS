@@ -2,6 +2,8 @@
 
 Nothing is deployed. Publishing needs the owner's approval. No billing account: if a step asks for one, stop.
 
+Release from branch `ux-friendly`, or merge it into `main` first: `main` is behind. The last full audit ([AUDIT.md](AUDIT.md), 2026-12-29) predates the redesigns and the current profile types; review the permissions again before real people's data.
+
 ## Before real people's data
 
 - The group confirms it may keep this data about minors (parents' consent, Lebanese Law 81/2018; data is stored by Google abroad) and decides who may see it.
@@ -15,7 +17,10 @@ Nothing is deployed. Publishing needs the owner's approval. No billing account: 
 3. Check: `npm ci`, `npm test`, `npm run test:rules`, `npm run build`, `npm audit`.
 4. Rules and indexes first: `npx firebase deploy --only firestore --project <id>`. Wait until the indexes are built.
 5. Try the site on a preview address: `npx firebase hosting:channel:deploy preview --project <id>`. Add that domain under Authentication > Authorized domains.
-6. Make yourself owner ([OWNER_SETUP.md](OWNER_SETUP.md)), then run the checks below with fictional people only.
+6. Make yourself owner ([OWNER_SETUP.md](OWNER_SETUP.md)), then run the checks below with fictional people only. A new project starts empty:
+   - As owner: in `/admin/content`, use **Load starter values**.
+   - As owner: in `/admin/access`, appoint a test Chef de Groupe.
+   - As Chef de Groupe: create the Unités, then appoint their chiefs and assistants. Chiefs create the sous-unités; a Chef d’unité appoints the CPs.
 7. App Check (optional, only if free): register a reCAPTCHA v3 key for the site's domains, put it in `VITE_APPCHECK_SITE_KEY`, rebuild, watch the App Check metrics for a few days, then turn on enforcement for Firestore.
 8. With approval: `npx firebase deploy --only hosting --project <id>`.
 
@@ -25,7 +30,10 @@ These cannot be tested on the emulators.
 
 - [ ] Google sign-in (popup) and e-mail sign-up with the verification message.
 - [ ] No "Content-Security-Policy" errors in the browser console.
-- [ ] Every screen opens as owner, Chef de Groupe, unit leader and CP, with no missing-index error.
+- [ ] Every screen open to Chef de Groupe, Chef d’unité, assistant and CP loads, with no missing-index error.
+- [ ] The owner account reaches the admin area and My account only.
+- [ ] An announcement reaches only those it is sent to.
+- [ ] A profile picture and an announcement photo upload and display.
 - [ ] A second Google account that was not invited sees nothing.
 - [ ] Phone (Android and iPhone): menu, attendance, a photo from the camera.
 - [ ] Turn the connection off and on: the offline notice appears and pending changes are saved.
