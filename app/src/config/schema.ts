@@ -11,10 +11,8 @@ export const FEATURE_IDS = ['inventory', 'attendance', 'events', 'progression'] 
 const WIDGET_IDS = [
   'activeMembers',
   'attendanceRate',
-  'inventoryAlerts',
   'eventRegistrations',
   'attendanceByUnit',
-  'upcomingEvents',
 ] as const
 
 export type ModuleId = (typeof MODULE_IDS)[number]
@@ -95,6 +93,14 @@ const addCalendar = (value: unknown) => {
   return { ...nav, order, labels: { ...nav.labels, calendar: { fr: 'Calendrier', en: 'Calendar' } } }
 }
 
+/** Figures that never showed anything: settings saved with them still load. */
+function dropRetired(value: unknown) {
+  const dashboard = value as { order?: unknown; hidden?: unknown } | null
+  if (!Array.isArray(dashboard?.order) || !Array.isArray(dashboard.hidden)) return value
+  const keep = (id: unknown) => id !== 'inventoryAlerts' && id !== 'upcomingEvents'
+  return { ...dashboard, order: dashboard.order.filter(keep), hidden: dashboard.hidden.filter(keep) }
+}
+
 export const siteConfigSchema = z
   .strictObject({
     schemaVersion: z.literal(1),
@@ -108,7 +114,7 @@ export const siteConfigSchema = z
       density: z.enum(['comfortable', 'compact']),
       textScale: z.enum(['normal', 'large']),
     }),
-    dashboard: z.strictObject({ order: idList(WIDGET_IDS), hidden: idList(WIDGET_IDS) }),
+    dashboard: z.preprocess(dropRetired, z.strictObject({ order: idList(WIDGET_IDS), hidden: idList(WIDGET_IDS) })),
     navigation: z.preprocess(addCalendar, z.strictObject({
       order: idList(MODULE_IDS).refine((o) => o.length === MODULE_IDS.length, 'every module once'),
       labels: z.record(z.enum(MODULE_IDS), bilingual),

@@ -40,10 +40,8 @@
     "order": [
       "activeMembers",
       "attendanceRate",
-      "inventoryAlerts",
       "eventRegistrations",
-      "attendanceByUnit",
-      "upcomingEvents"
+      "attendanceByUnit"
     ],
     "hidden": []
   },

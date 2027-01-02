@@ -33,10 +33,17 @@ describe('site config', () => {
     expect(resolveConfig(config)).toBe(defaultConfig)
   })
 
+  it('still loads settings saved with the two removed figures', () => {
+    const old: any = copy()
+    old.dashboard.order.push('upcomingEvents')
+    old.dashboard.hidden.push('inventoryAlerts')
+    expect(siteConfigSchema.parse(old).dashboard).toEqual(defaultConfig.dashboard)
+  })
+
   it('reports exactly what changed between versions', () => {
     const next = copy()
     next.appearance.sidebar = 'light'
-    next.dashboard.hidden.push('upcomingEvents')
+    next.dashboard.hidden.push('activeMembers')
     expect(diff(defaultConfig, next).map((d) => d.path)).toEqual(['appearance › sidebar', 'dashboard › hidden'])
   })
 })
