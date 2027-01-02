@@ -23,6 +23,7 @@ import { useAction, useOperation, Refusal } from '../inventory/LoanPanel'
 import { downloadCsv } from '../members/download'
 import { card } from '../Page'
 import type { Active } from './shared'
+import { ask } from '../../layout/Confirm'
 
 const STATUS_KEYS: Record<Registration['status'], MessageKey> = {
   registered: 'actRegistered',
@@ -222,8 +223,8 @@ export function Participants({ session, activity }: { session: Active; activity:
   const waiting = listed.filter((r) => r.status === 'waitlisted')
   const total = (pick: (f: Fees, c: Currency) => number, c: Currency) => Object.values(fees).reduce((sum, f) => sum + pick(f, c), 0)
 
-  const exportList = () => {
-    if (!window.confirm(t('actConfirmExport'))) return
+  const exportList = async () => {
+    if (!(await ask(t('actConfirmExport')))) return
     downloadCsv(`${activity.title}.csv`, [
       [t('invName'), t('actRegistrations'), t('actConsent'), ...CURRENCIES.flatMap((c) => [fill(t('actDue'), { currency: c }), `${t('actAmount')} ${c}`])],
       ...listed.map((r) => {

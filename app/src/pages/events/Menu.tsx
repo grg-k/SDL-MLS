@@ -18,6 +18,9 @@ import { leadsActivity, type Active } from './shared'
 import { useList } from './useRecords'
 import { useStock } from './useStock'
 import { Failure, Loading } from '../../layout/States'
+import { SwipeRow } from '../../layout/SwipeRow'
+import { confirmDelete } from '../../layout/toast'
+import { Icon } from '../../layout/Icon'
 
 const MEALS: [string, MessageKey][] = [['breakfast', 'menBreakfast'], ['lunch', 'menLunch'], ['snack', 'menSnack'], ['dinner', 'menDinner']]
 type Draft = Omit<Meal, 'id'> & { id?: string }
@@ -94,8 +97,8 @@ function Rows({ rows, items, onChange }: { rows: Ingredient[]; items: Item[]; on
               ))}
             </select>
           </label>
-          <button type="button" className={`${buttonSecondary} self-end`} onClick={() => onChange(rows.filter((_, n) => n !== i))}>
-            {t('actRemove')}
+          <button type="button" className="inline-flex size-12 items-center justify-center self-end rounded-lg text-muted hover:bg-negative-soft hover:text-negative" aria-label={t('actRemove')} onClick={() => onChange(rows.filter((_, n) => n !== i))}>
+            <Icon name="trash" className="size-5" />
           </button>
         </div>
       ))}
@@ -203,7 +206,7 @@ export function Menu({ session, activity }: { session: Active; activity: Activit
             <h2 className="mb-1 text-base font-bold first-letter:uppercase">{label}</h2>
             <ul>
               {today.map((m) => (
-                <li key={m.id} className="flex flex-wrap items-center gap-2 border-t border-line py-2">
+                <SwipeRow key={m.id} name={m.dish} disabled={busy} onEdit={leads && !editing ? () => setEditing(m) : undefined} onRemove={leads && !editing ? () => confirmDelete(m.dish, run, () => removeRecord(activity.id, 'meals', m.id), () => saveRecord(session.identity.uid, activity.id, 'meals', m)) : undefined} className="flex flex-wrap items-center gap-2 py-2">
                   <span className="mr-auto">
                     <strong>
                       {kindName(m.mealType)} : {m.dish}
@@ -215,7 +218,7 @@ export function Menu({ session, activity }: { session: Active; activity: Activit
                   </span>
                   {leads && !editing && (
                     <>
-                      <button type="button" className={buttonSecondary} onClick={() => setEditing(m)}>
+                      <button type="button" className={`pointer-coarse:hidden ${buttonSecondary}`} onClick={() => setEditing(m)}>
                         {t('edit')}
                       </button>
                       <button type="button" className={buttonSecondary} onClick={() => setEditing({ ...m, id: undefined })}>
@@ -223,15 +226,15 @@ export function Menu({ session, activity }: { session: Active; activity: Activit
                       </button>
                       <button
                         type="button"
-                        className={buttonSecondary}
+                        className="pointer-coarse:hidden btn-danger"
                         disabled={busy}
-                        onClick={() => window.confirm(t('wsConfirmDelete')) && void run(() => removeRecord(activity.id, 'meals', m.id))}
+                        onClick={() => confirmDelete(m.dish, run, () => removeRecord(activity.id, 'meals', m.id), () => saveRecord(session.identity.uid, activity.id, 'meals', m))}
                       >
                         {t('actRemove')}
                       </button>
                     </>
                   )}
-                </li>
+                </SwipeRow>
               ))}
             </ul>
           </section>

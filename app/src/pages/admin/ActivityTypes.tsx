@@ -1,4 +1,4 @@
-import { toast } from '../../layout/toast'
+import { toast, confirmDelete } from '../../layout/toast'
 import { useCallback, useEffect, useState } from 'react'
 import { ACTIVITY_TYPES, CORE_SECTIONS, mergeTypes, SECTION_KEYS, SECTIONS, type ActivityType } from '../../activities/model'
 import { useCategories } from '../../activities/useKinds'
@@ -42,8 +42,10 @@ export function ActivityTypes() {
       setEditing(null)
       await reload()
       toast('saved')
+      return true
     } catch {
       setMessage('cfgFailed')
+      return false
     }
   }
   const set = (part: Partial<Draft>) => setEditing((d) => d && { ...d, ...part })
@@ -129,7 +131,7 @@ export function ActivityTypes() {
               <span>
                 <strong>{x.name}</strong> · {types.find((y) => y.id === x.typeId)?.label[language]}
               </span>
-              <button type="button" className={buttonSecondary} onClick={() => window.confirm(t('wsConfirmDelete')) && void run(() => removeTemplate(x.id))}>
+              <button type="button" className="btn-danger" onClick={() => confirmDelete(x.name, run, () => removeTemplate(x.id))}>
                 {t('actRemove')}
               </button>
             </li>

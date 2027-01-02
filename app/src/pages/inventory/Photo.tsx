@@ -3,6 +3,8 @@ import { ImageError } from '../../data/assets'
 import { loadPhoto, removePhoto, savePhoto } from '../../data/photos'
 import { useI18n } from '../../i18n/i18n'
 import { buttonSecondary } from '../AuthScreen'
+import { ask } from '../../layout/Confirm'
+import { toast } from '../../layout/toast'
 
 /** The item's picture, and for its managers a way to take or replace it. */
 export function Photo({ itemId, name, uid, editable }: { itemId: string; name: string; uid: string; editable: boolean }) {
@@ -47,7 +49,12 @@ export function Photo({ itemId, name, uid, editable }: { itemId: string; name: s
             />
           </label>
           {data && (
-            <button type="button" className={buttonSecondary} disabled={state === 'busy'} onClick={() => void run(() => removePhoto(itemId).then(() => null))}>
+            <button type="button" className={buttonSecondary} disabled={state === 'busy'} onClick={() =>
+              void ask('', { name, danger: true }).then(async (yes) => {
+                if (!yes) return
+                await run(() => removePhoto(itemId).then(() => (toast('removed', { name }), null)))
+              })
+            }>
               {t('invPhotoRemove')}
             </button>
           )}

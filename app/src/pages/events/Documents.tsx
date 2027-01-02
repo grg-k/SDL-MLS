@@ -8,6 +8,8 @@ import { Refusal, useAction } from '../inventory/LoanPanel'
 import { card } from '../Page'
 import { preparesActivity, type Active } from './shared'
 import { Failure, Loading } from '../../layout/States'
+import { SwipeRow } from '../../layout/SwipeRow'
+import { confirmDelete } from '../../layout/toast'
 
 type Draft = Omit<DriveDocument, 'id'> & { id?: string }
 const EMPTY: Draft = { title: '', url: '', category: 'other', section: null, note: '' }
@@ -110,7 +112,7 @@ export function Documents({ session, activity }: { session: Active; activity: Ac
             <h2 className="mb-1 text-base font-bold">{t(DOCUMENT_KEYS[category])}</h2>
             <ul>
               {documents.map((d) => (
-                <li key={d.id} className="flex flex-wrap items-center gap-2 border-t border-line py-2">
+                <SwipeRow key={d.id} name={d.title} disabled={busy} onEdit={prepares ? () => setEditing(d) : undefined} onRemove={prepares ? () => confirmDelete(d.title, run, () => removeDocument(activity.id, d.id), () => saveDocument(session.identity.uid, activity.id, d)) : undefined} className="flex flex-wrap items-center gap-2 py-2">
                   <span className="mr-auto">
                     {isDriveUrl(d.url) ? (
                       <a href={d.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-primary underline">
@@ -125,20 +127,20 @@ export function Documents({ session, activity }: { session: Active; activity: Ac
                   </span>
                   {prepares && (
                     <>
-                      <button type="button" className={buttonSecondary} onClick={() => setEditing(d)}>
+                      <button type="button" className={`pointer-coarse:hidden ${buttonSecondary}`} onClick={() => setEditing(d)}>
                         {t('edit')}
                       </button>
                       <button
                         type="button"
-                        className={buttonSecondary}
+                        className="pointer-coarse:hidden btn-danger"
                         disabled={busy}
-                        onClick={() => window.confirm(t('docConfirmRemove')) && void run(() => removeDocument(activity.id, d.id))}
+                        onClick={() => confirmDelete(d.title, run, () => removeDocument(activity.id, d.id), () => saveDocument(session.identity.uid, activity.id, d))}
                       >
                         {t('actRemove')}
                       </button>
                     </>
                   )}
-                </li>
+                </SwipeRow>
               ))}
             </ul>
           </section>

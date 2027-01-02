@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react'
+import { BackLink } from '../../layout/BackLink'
+import { Icon } from '../../layout/Icon'
+import { confirmDelete } from '../../layout/toast'
 import { today } from '../../attendance/model'
 import { useConfig } from '../../config/config'
 import { Link, useLocation, useParams } from 'react-router-dom'
@@ -6,7 +9,7 @@ import { useAuth } from '../../auth/context'
 import { isCp, isManager, leadsUnits } from '../../auth/model'
 import { loadEntries, type Entry } from '../../data/catalogs'
 import { addCheck, loadChecks, loadMoves, loadUnitNames, manages, watchCalendar, watchItem, watchLoans } from '../../data/inventory'
-import { checkOut, logStock, updateDetails } from '../../data/inventoryOps'
+import { checkOut, logStock, setActive, updateDetails } from '../../data/inventoryOps'
 import { db } from '../../firebase/app'
 import { dateLocale, useI18n } from '../../i18n/i18n'
 import { dayNumber, firstShortage, isoDay, type Calendar } from '../../inventory/calendar'
@@ -83,7 +86,7 @@ export function ItemDetail() {
   const [loans, setLoans] = useState<Loan[]>([])
   const [history, setHistory] = useState<{ moves: Move[]; checks: Check[] }>({ moves: [], checks: [] })
   const [failed, setFailed] = useState(false)
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState(useLocation().state?.edit === true)
   const [panel, setPanel] = useState<Panel>(null)
   const [checked, setChecked] = useState(0)
   const [calendar, setCalendar] = useState<Calendar | null>(null)
@@ -161,13 +164,42 @@ export function ItemDetail() {
 
   return (
     <>
-      <Link to="/inventory" className="back-link">
+      <BackLink to="/inventory">
         ← {t('invBack')}
-      </Link>
+      </BackLink>
       <PageTitle title={item.name} />
       <p className="-mt-4 mb-4 text-sm text-muted">
         {categories.find((c) => c.id === item.categoryId)?.label[language]} · {t(KIND_KEYS[item.kind])} · {fill(t('invFrom'), { owner })}
       </p>
+
+      {owns && !editing && (
+        <div className="mb-4 flex flex-wrap gap-2">
+          <button type="button" className={buttonSecondary} onClick={() => setEditing(true)}>
+            <Icon name="edit" />
+            {t('invEdit')}
+          </button>
+          {item.active && (
+            <button type="button" className="btn-danger" disabled={busy || lent > 0} onClick={() => confirmDelete(item.name, run, () => setActive(db, uid, item, false), () => setActive(db, uid, item, true))}>
+              <Icon name="trash" />
+              {t('actRemove')}
+            </button>
+          )}
+          {item.active && lent > 0 && <p className="w-full text-muted">{t('invDeleteLent')}</p>}
+        </div>
+      )}
+      {owns && editing && (
+        <ItemForm
+          item={item}
+          categories={categories}
+          units={activeUnits}
+          manager={manager}
+          onCancel={() => setEditing(false)}
+          onSave={async (details) => {
+            await updateDetails(db, uid, item.id, details)
+            setEditing(false)
+          }}
+        />
+      )}
 
       <section className={card}>
         {features.inventoryPhotos && <Photo key={item.id} itemId={item.id} name={item.name} uid={uid} editable={owns && item.active} />}
@@ -299,24 +331,6 @@ export function ItemDetail() {
         </details>
       )}
 
-      {owns &&
-        (editing ? (
-          <ItemForm
-            item={item}
-            categories={categories}
-            units={activeUnits}
-            manager={manager}
-            onCancel={() => setEditing(false)}
-            onSave={async (details) => {
-              await updateDetails(db, uid, item.id, details)
-              setEditing(false)
-            }}
-          />
-        ) : (
-          <button type="button" className={`${buttonSecondary} text-sm`} onClick={() => setEditing(true)}>
-            {t('invEdit')}
-          </button>
-        ))}
     </>
   )
 }

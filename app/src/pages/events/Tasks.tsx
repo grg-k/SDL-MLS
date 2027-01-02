@@ -11,6 +11,8 @@ import { RecordForm } from './fields'
 import { preparesActivity, type Active } from './shared'
 import { useList } from './useRecords'
 import { Failure, Loading } from '../../layout/States'
+import { SwipeRow } from '../../layout/SwipeRow'
+import { confirmDelete } from '../../layout/toast'
 
 type Draft = Omit<Task, 'id'> & { id?: string }
 const EMPTY: Draft = { title: '', assigneeUid: null, assigneeName: '', deadline: null, done: false, section: null }
@@ -100,7 +102,7 @@ export function Tasks({ session, activity }: { session: Active; activity: Activi
           {tasks.map((task) => {
             const late = !task.done && task.deadline !== null && task.deadline < today()
             return (
-              <li key={task.id} className="flex flex-wrap items-center gap-2 border-t border-line py-2">
+              <SwipeRow key={task.id} name={task.title} disabled={busy} onEdit={prepares && !editing ? () => setEditing(task) : undefined} onRemove={prepares && !editing ? () => confirmDelete(task.title, run, () => removeRecord(activity.id, 'tasks', task.id), () => saveRecord(uid, activity.id, 'tasks', task)) : undefined} className="flex flex-wrap items-center gap-2 py-2">
                 <label className="mr-auto flex min-h-11 items-center gap-3">
                   <input
                     type="checkbox"
@@ -120,20 +122,20 @@ export function Tasks({ session, activity }: { session: Active; activity: Activi
                 </label>
                 {prepares && !editing && (
                   <>
-                    <button type="button" className={buttonSecondary} onClick={() => setEditing(task)}>
+                    <button type="button" className={`pointer-coarse:hidden ${buttonSecondary}`} onClick={() => setEditing(task)}>
                       {t('edit')}
                     </button>
                     <button
                       type="button"
-                      className={buttonSecondary}
+                      className="pointer-coarse:hidden btn-danger"
                       disabled={busy}
-                      onClick={() => window.confirm(t('wsConfirmDelete')) && void run(() => removeRecord(activity.id, 'tasks', task.id))}
+                      onClick={() => confirmDelete(task.title, run, () => removeRecord(activity.id, 'tasks', task.id), () => saveRecord(uid, activity.id, 'tasks', task))}
                     >
                       {t('actRemove')}
                     </button>
                   </>
                 )}
-              </li>
+              </SwipeRow>
             )
           })}
         </ul>

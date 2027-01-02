@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/context'
 import { useAvatar } from '../data/avatars'
 import { Avatar } from './Avatar'
@@ -38,12 +38,11 @@ function current(items: NavEntry[], pathname: string, search: string) {
   return best
 }
 
-export function Shell({ heading, groups, footerLink, bar = [] }: {
+export function Shell({ heading, groups, footerLink }: {
   heading: string
   /** The menu, by category. */
   groups: NavGroup[]
   footerLink?: NavEntry
-  bar?: NavEntry[]
 }) {
   const config = useConfig()
   const { language, t } = useI18n()
@@ -191,7 +190,7 @@ export function Shell({ heading, groups, footerLink, bar = [] }: {
             {t('developmentBuild')}
           </p>
         )}
-        <main id="content" ref={main} tabIndex={-1} className={`mx-auto w-full max-w-[1560px] p-4 outline-none sm:px-6 lg:py-6 ${bar.length ? 'max-lg:pb-28' : ''} lg:px-8`}>
+        <main id="content" ref={main} tabIndex={-1} className={`mx-auto w-full max-w-[1560px] p-4 outline-none max-sm:p-3 sm:px-6 lg:py-6 lg:px-8`}>
           {/* The menu stays while a screen is downloaded. */}
           <Suspense fallback={<Loading />}>
             {/* Keyed by screen so that each one settles in; filters and tabs do not replay it. */}
@@ -201,25 +200,6 @@ export function Shell({ heading, groups, footerLink, bar = [] }: {
           </Suspense>
         </main>
       </div>
-
-      {bar.length > 0 && (
-        <nav inert={open} aria-label={t('quickNav')} className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden">
-          {bar.map((entry) => (
-            <NavLink
-              key={entry.to}
-              to={entry.to}
-              className={({ isActive }) => `flex min-h-16 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-center text-xs font-bold transition-colors ${isActive ? 'bg-primary-soft text-primary shadow-[inset_0_3px_0_var(--brand-primary)]' : 'text-muted'}`}
-            >
-              {entry.icon && <Icon name={entry.icon} className="size-6" />}
-              {entry.label}
-            </NavLink>
-          ))}
-          <button type="button" aria-expanded={open} aria-controls="menu" className="flex min-h-15 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-semibold text-muted" onClick={() => setOpen(true)}>
-            <Icon name="menu" className="size-6" />
-            {t('navMore')}
-          </button>
-        </nav>
-      )}
     </div>
   )
 }

@@ -37,13 +37,15 @@
   --radius-xl: 1rem;
   --radius-2xl: 1.25rem;
 
-  --shadow-card: 0 1px 2px rgb(18 38 58 / 0.05), 0 4px 16px -6px rgb(18 38 58 / 0.1);
+  /* Flat surfaces: borders tell them apart. Only what floats (dialogs, menus, messages) casts a shadow. */
+  --shadow-card: 0 0 #0000;
   --shadow-lift: 0 2px 4px rgb(18 38 58 / 0.07), 0 14px 28px -10px rgb(18 38 58 / 0.22);
 }
 
 html {
   font-size: 16.5px;
   scroll-behavior: smooth;
+  scroll-padding-block-start: 5rem;
 }
 html[data-text-scale='large'] {
   font-size: 18px;
@@ -94,7 +96,7 @@ html[data-density='compact'] {
 }
 /* A white content surface. */
 @utility panel {
-  @apply rounded-xl border border-line bg-white p-4 text-sm shadow-card sm:p-6;
+  @apply rounded-xl border border-line bg-white p-3 text-sm shadow-card sm:p-6;
 }
 @utility section-title {
   @apply text-xl font-bold;
@@ -140,6 +142,50 @@ html[data-density='compact'] {
   }
   to {
     background-position: 0 0;
+  }
+}
+
+/* The start-up screen. */
+.splash {
+  display: flex;
+  min-height: 100dvh;
+  align-items: center;
+  justify-content: center;
+}
+.splash-logo {
+  position: relative;
+  width: 10rem;
+  aspect-ratio: 770 / 938;
+}
+.splash-logo img,
+.splash-sweep {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* A turning light, seen only where the crest is yellow. */
+.splash-sweep {
+  background: conic-gradient(from var(--splash-angle), transparent 35%, rgb(255 255 255 / 0.95) 92%, transparent);
+  mask: url('/assets/group-crest-border.webp') center / contain no-repeat;
+  animation: splash-sweep 1.4s linear infinite;
+}
+@property --splash-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes splash-sweep {
+  to {
+    --splash-angle: 360deg;
+  }
+}
+/* This is the only sign of progress, and nothing moves from its place, so it keeps turning. */
+@media (prefers-reduced-motion: reduce) {
+  .splash-sweep {
+    animation-duration: 2.4s !important;
+    animation-iteration-count: infinite !important;
   }
 }
 
@@ -205,8 +251,16 @@ html[data-density='compact'] {
   border-top: 0.4rem solid var(--tone, var(--color-line));
 }
 
-/* What has just been saved. Not an animation: it must show where animations are turned off. */
-.changed {
-  background-color: #fff3b0 !important;
-  box-shadow: 0 0 0 3px #f5b400 !important;
+/* 16px reading text on every screen; the menu around it stays compact. */
+#content {
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.5rem;
+}
+
+/* On a phone, a little smaller so that more fits on the screen. Fields stay at 16px. */
+@media (width < 40rem) {
+  #content {
+    --text-sm: 0.9375rem;
+    --text-sm--line-height: 1.35rem;
+  }
 }

@@ -6,6 +6,7 @@ import { discardDraft, loadDraft, publishConfig, saveDraft, type Draft } from '.
 import type { MessageKey } from '../../i18n/fr'
 import { useI18n } from '../../i18n/i18n'
 import { buttonPrimary, buttonSecondary } from '../AuthScreen'
+import { ask } from '../../layout/Confirm'
 
 interface DraftStore {
   draft: SiteConfig
@@ -98,8 +99,8 @@ export function DraftProvider({ children }: { children: ReactNode }) {
       setWork({ configuration: draft, baseRevision: base })
       setDirty(false)
     }, 'cfgDraftSaved')
-  const publish = () => {
-    if (!window.confirm(t('cfgConfirmPublish'))) return
+  const publish = async () => {
+    if (!(await ask(t('cfgConfirmPublish')))) return
     void run(async () => {
       await publishConfig(uid, draft, base)
       setPreview(null)
@@ -107,8 +108,8 @@ export function DraftProvider({ children }: { children: ReactNode }) {
       setDirty(false)
     }, 'cfgPublished')
   }
-  const discard = () => {
-    if (!window.confirm(t('cfgConfirmDiscard'))) return
+  const discard = async () => {
+    if (!(await ask(t('cfgConfirmDiscard'), { danger: true }))) return
     void run(async () => {
       await discardDraft()
       setPreview(null)

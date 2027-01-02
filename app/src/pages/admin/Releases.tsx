@@ -10,6 +10,7 @@ import { dateLocale, useI18n } from '../../i18n/i18n'
 import { buttonSecondary } from '../AuthScreen'
 import { Card } from './ui'
 import { Loading } from '../../layout/States'
+import { ask } from '../../layout/Confirm'
 
 export function Releases() {
   const { session } = useAuth()
@@ -26,7 +27,7 @@ export function Releases() {
 
   const rollback = async (version: Version) => {
     const parsed = siteConfigSchema.safeParse(version.configuration)
-    if (!parsed.success || !window.confirm(t('cfgConfirmRollback'))) return
+    if (!parsed.success || !(await ask(t('cfgConfirmRollback')))) return
     try {
       // Rollback never rewrites history: it publishes the old settings as a new version.
       await publishConfig(session.identity.uid, parsed.data, revisionId)

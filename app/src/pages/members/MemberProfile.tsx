@@ -1,6 +1,7 @@
 import { toast } from '../../layout/toast'
+import { BackLink } from '../../layout/BackLink'
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { useAuth } from '../../auth/context'
 import { useConfig } from '../../config/config'
 import { isManager } from '../../auth/model'
@@ -17,6 +18,7 @@ import { MemberProgression } from '../progression/MemberProgression'
 import { MemberForm } from './MemberForm'
 import { SexIcon } from './SexIcon'
 import { Loading } from '../../layout/States'
+import { ask } from '../../layout/Confirm'
 
 interface Loaded {
   org: Org
@@ -76,9 +78,9 @@ export function MemberProfile() {
 
   return (
     <>
-      <Link to="/members" className="back-link">
+      <BackLink to="/members">
         ← {t('mbrBack')}
-      </Link>
+      </BackLink>
       <PageTitle title={`${member.firstName} ${member.lastName}`} />
       {(() => {
         const own = org.units.find((u) => u.id === member.unitId)
@@ -110,9 +112,9 @@ export function MemberProfile() {
               only={editable ? undefined : isManager(session) ? 'placement' : 'name'}
               initial={member}
               onCancel={() => setEditing(false)}
-              onSubmit={(after) => {
+              onSubmit={async (after) => {
                 const sexOf = (id: string) => org.units.find((u) => u.id === id)?.sex
-                if (sexOf(after.unitId) !== sexOf(member.unitId) && !window.confirm(t('mbrConfirmCross'))) return
+                if (sexOf(after.unitId) !== sexOf(member.unitId) && !(await ask(t('mbrConfirmCross')))) return
                 void run(() => updateMember(uid, member, after))
               }}
             />
@@ -142,8 +144,8 @@ export function MemberProfile() {
                 {editable && <button
                   type="button"
                   className={buttonSecondary}
-                  onClick={() => {
-                    if (!member.archived && !window.confirm(t('mbrConfirmArchive'))) return
+                  onClick={async () => {
+                    if (!member.archived && !(await ask(t('mbrConfirmArchive')))) return
                     void run(() => updateMember(uid, member, { ...member, active: member.archived }))
                   }}
                 >

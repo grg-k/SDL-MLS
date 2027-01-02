@@ -36,6 +36,7 @@ export async function exportUnitBackup(db: Firestore, unitIds: string[], now = n
       ])
     }
     await list(query(all('sessions'), where('unitId', '==', unit)))
+    await list(query(all(`units/${unit}/objectives`)))
     await list(query(all('calendarEvents'), where('unitId', '==', unit)))
     await list(query(all('announcements'), where('unitIds', 'array-contains', unit), where('publishAt', '<=', Timestamp.fromMillis(now.getTime() - 60_000))))
     await list(query(all('needs'), where('borrowerUnitId', '==', unit)))
@@ -60,7 +61,7 @@ export async function exportUnitBackup(db: Firestore, unitIds: string[], now = n
       const own = a.data().unitId === unit
       const under = (name: string) => all(`activities/${a.id}/${name}`)
       if (own) {
-        for (const name of ['documents', 'programme', 'budget', 'meals', 'tasks', 'review']) await list(query(under(name)))
+        for (const name of ['documents', 'programme', 'budget', 'meals', 'tasks', 'review', 'file']) await list(query(under(name)))
       }
       await list(query(under('registrations'), where('unitId', '==', unit)))
       for (const fee of await list(query(under('private'), where('unitId', '==', unit)))) {

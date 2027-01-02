@@ -112,7 +112,7 @@ export function HomeSettings() {
             <div className="flex flex-wrap items-end gap-3">
               <Text label={t('cfgSeasonFrom')} value={s.from} maxLength={5} onChange={(v) => edit((c) => (c.home.seasons[i]!.from = v))} />
               <Text label={t('cfgSeasonTo')} value={s.to} maxLength={5} onChange={(v) => edit((c) => (c.home.seasons[i]!.to = v))} />
-              <button type="button" className={buttonSecondary} onClick={() => edit((c) => c.home.seasons.splice(i, 1))}>
+              <button type="button" className="btn-danger" onClick={() => edit((c) => c.home.seasons.splice(i, 1))}>
                 {t('actRemove')}
               </button>
             </div>

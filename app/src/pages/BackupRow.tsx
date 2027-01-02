@@ -6,6 +6,7 @@ import { logBackup } from '../data/audit'
 import { db } from '../firebase/app'
 import { useI18n } from '../i18n/i18n'
 import { toast } from '../layout/toast'
+import { ask } from '../layout/Confirm'
 
 /** The download button: the whole group for the Chef de Groupe, their own unit for its chiefs. */
 export function BackupButton({ session }: { session: Extract<Session, { status: 'active' }> }) {
@@ -14,7 +15,7 @@ export function BackupButton({ session }: { session: Extract<Session, { status: 
   const [failed, setFailed] = useState(false)
 
   const download = async () => {
-    if (!window.confirm(t('bakConfirm'))) return
+    if (!(await ask(t('bakConfirm')))) return
     setBusy(true)
     setFailed(false)
     try {

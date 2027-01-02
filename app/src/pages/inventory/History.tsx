@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { BackLink } from '../../layout/BackLink'
 import { useAuth } from '../../auth/context'
 import { isManager, leadsUnits } from '../../auth/model'
 import { HISTORY_LIMIT, loadHistory, loadItems, loadUnitNames } from '../../data/inventory'
@@ -70,9 +70,9 @@ export function History() {
 
   return (
     <>
-      <Link to="/inventory" className="back-link">
+      <BackLink to="/inventory">
         ← {t('invBack')}
-      </Link>
+      </BackLink>
       <PageTitle title={t('invHistory')} />
       <section className={card}>
         <label>

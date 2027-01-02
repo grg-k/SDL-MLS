@@ -19,5 +19,5 @@ export function usePageTitle(title: string) {
 
 export function PageTitle({ title }: { title: string }) {
   usePageTitle(title)
-  return <h1 className="mb-6 text-2xl font-bold tracking-tight lg:text-3xl">{title}</h1>
+  return <h1 className="mb-3 text-2xl font-bold tracking-tight sm:mb-6 lg:text-3xl">{title}</h1>
 }

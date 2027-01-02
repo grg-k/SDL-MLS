@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "bencium-controlled-ux-designer": {
+      "commit": "794a486be3125f63ddf77ae18ccee0235a52e80a",
+      "computedHash": "0f318e549610ecb6838899df6301310c5668ca04ec0edc65d3af992126ec295c",
+      "skillPath": "bencium-controlled-ux-designer/skills/bencium-controlled-ux-designer/SKILL.md",
+      "source": "bencium/bencium-marketplace",
+      "sourceType": "github"
+    },
+    "better-layout": {
+      "commit": "e52d6b0e8a73d7ada534e7db0130e9b2a3c4256c",
+      "computedHash": "4e7bd70fe40ce645d196346ba31607d3ac1f07482a5ea94cf34f3b1bcdf7dce3",
+      "skillPath": "skills/better-layout/SKILL.md",
+      "source": "jakubkrehel/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

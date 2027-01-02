@@ -171,7 +171,7 @@ function Page({ overview, title }: { overview: Overview; title: string }) {
 
   return (
     <>
-      <header className={`relative mb-6 flex min-h-32 flex-col justify-end overflow-hidden rounded-2xl bg-primary-dark p-5 text-white shadow-lift sm:p-8 ${photo ? 'sm:min-h-60' : 'sm:min-h-40'}`}>
+      <header className={`relative mb-6 flex flex-col justify-end overflow-hidden rounded-2xl bg-primary-dark p-4 text-white shadow-lift sm:p-8 ${photo ? 'sm:min-h-60' : 'sm:min-h-40'}`}>
         {photo ? (
           <>
             <img src={photo} alt="" className="absolute inset-0 h-full w-full object-cover" />
@@ -394,7 +394,7 @@ function QuickActions({ half }: { half: boolean }) {
           <li key={a.to} className="screen-in" style={{ animationDelay: `${i * 60}ms` }}>
             <Link
               to={a.to}
-              className={`group flex h-full flex-col items-start gap-3 rounded-xl border-2 border-transparent bg-white p-4 shadow-card transition-[border-color,box-shadow,translate,scale] duration-200 hover:-translate-y-0.5 hover:border-primary hover:shadow-lift active:scale-[0.98] ${half ? '' : 'sm:flex-row sm:items-center'}`}
+              className={`group flex h-full flex-col items-start gap-3 rounded-xl border-2 border-line bg-white p-4 shadow-card transition-[border-color,box-shadow,translate,scale] duration-200 hover:-translate-y-0.5 hover:border-primary hover:shadow-lift active:scale-[0.98] ${half ? '' : 'sm:flex-row sm:items-center'}`}
             >
               <span className={`inline-flex size-12 shrink-0 items-center justify-center rounded-full ${a.tone}`}>
                 <Icon name={a.icon} className="size-6" />

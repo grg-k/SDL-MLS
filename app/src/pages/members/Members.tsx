@@ -10,6 +10,8 @@ import { useI18n } from '../../i18n/i18n'
 import { BRANCH_NAMES, BRANCHES, memberTitle } from '../../members/branches'
 import { exportRows } from '../../members/csv'
 import { canEditAnyMember, canEditUnit, fold, nameKey } from '../../members/model'
+import { Patrols } from '../../members/Patrols'
+import { isManager, ledUnits } from '../../auth/model'
 import { buttonPrimary, buttonSecondary, field } from '../AuthScreen'
 import { PageTitle } from '../Page'
 import { downloadCsv } from './download'
@@ -18,6 +20,7 @@ import { MemberForm } from './MemberForm'
 import { SexIcon } from './SexIcon'
 import { useRoster } from './useRoster'
 import { Failure, Loading } from '../../layout/States'
+import { ask } from '../../layout/Confirm'
 
 export function Members({ title }: { title: string }) {
   const { t } = useI18n()
@@ -64,6 +67,10 @@ export function Members({ title }: { title: string }) {
   }
 
   const grouping = groupingFor(session)
+  const manager = isManager(session)
+  // The one Unité on screen, if there is only one, for those who may see its patrouilles.
+  const open = unitOf(unitId) ?? (org.units.length === 1 ? org.units[0] : undefined)
+  const patrolsOf = open && (manager || ledUnits(session).includes(open.id)) ? open : undefined
   // Within a section, one list per Unité and sous-unité.
   const groupsOf = (list: typeof shown) =>
     [...new Set(list.map((x) => `${x.unitId}|${x.subUnitId ?? ''}`))]
@@ -80,9 +87,9 @@ export function Members({ title }: { title: string }) {
 
   return (
     <>
-      <PageTitle title={title} />
+      <PageTitle title={manager && unitOf(unitId) ? unitOf(unitId)!.name : title} />
       {editor && (
-        <div className="mb-4 grid grid-cols-2 gap-2 text-sm sm:flex sm:flex-wrap">
+        <div className="mb-4 grid grid-cols-2 gap-2 text-sm max-sm:[&>button]:px-2 sm:flex sm:flex-wrap">
           <button type="button" className={`${buttonPrimary} max-sm:col-span-2`} onClick={() => setPanel('add')}>
             {t('mbrAdd')}
           </button>
@@ -93,7 +100,7 @@ export function Members({ title }: { title: string }) {
             type="button"
             className={buttonSecondary}
             disabled={shown.length === 0}
-            onClick={() => window.confirm(t('mbrConfirmExport')) && downloadCsv('membres.csv', exportRows(shown, org))}
+            onClick={() => void ask(t('mbrConfirmExport')).then((yes) => yes && downloadCsv('membres.csv', exportRows(shown, org)))}
           >
             {t('mbrExport')}
           </button>
@@ -108,9 +115,9 @@ export function Members({ title }: { title: string }) {
             org={org}
             allowed={allowed}
             onCancel={() => setPanel(null)}
-            onSubmit={(member) => {
+            onSubmit={async (member) => {
               // The same check the import makes.
-              if (members.some((m) => nameKey(m) === nameKey(member)) && !window.confirm(t('mbrConfirmDuplicate'))) return
+              if (members.some((m) => nameKey(m) === nameKey(member)) && !(await ask(t('mbrConfirmDuplicate')))) return
               return createMembers(session.identity.uid, [member]).then(
                 async () => {
                   setPanel(null)
@@ -127,10 +134,12 @@ export function Members({ title }: { title: string }) {
         <ImportPanel uid={session.identity.uid} org={org} existing={members} allowed={allowed} onDone={() => void reload()} onClose={() => setPanel(null)} />
       )}
 
+      {patrolsOf && <Patrols key={patrolsOf.id} unit={patrolsOf} org={org} members={members} onSaved={async () => void (await reload())} />}
+
       <section className="rounded-2xl border border-line bg-white p-5 text-sm">
         <h2 className="mb-3 text-base font-bold">{t('mbrRoster')}</h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label>
+        <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+          <label className="max-sm:col-span-2">
             {t('mbrSearch')}
             <input type="search" className={field} value={search} onChange={(e) => setSearch(e.target.value)} />
           </label>
@@ -184,7 +193,7 @@ export function Members({ title }: { title: string }) {
         </p>
         {grouping === 'branch' && unitId && (
           <p>
-            <AllUnits />
+            {manager ? <Link to="/group">{t('units')}</Link> : <AllUnits />}
           </p>
         )}
         {/* The group as a whole is too long to read: its members are reached through their Unité. */}
@@ -215,7 +224,7 @@ export function Members({ title }: { title: string }) {
                   <span className="text-sm font-semibold text-muted tabular-nums">{g.members.length}</span>
                 </h3>
                 )}
-                <ul className="grid gap-x-6 sm:grid-cols-2 xl:grid-cols-3">
+                <ul className="grid grid-cols-2 gap-x-3 sm:gap-x-6 xl:grid-cols-3">
                   {g.members.map((m) => (
                     <li key={m.id} className="border-b border-line">
                       <Link to={`/members/${m.id}`} className="flex min-h-12 flex-wrap items-center gap-2 py-2 hover:bg-canvas">

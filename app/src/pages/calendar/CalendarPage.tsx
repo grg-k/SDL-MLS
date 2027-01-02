@@ -8,7 +8,7 @@ import { isCp, isManager, leadsUnits } from '../../auth/model'
 import { clashes, type CalendarEvent, type Entry } from '../../calendar/model'
 import { useConfig } from '../../config/config'
 import { CALENDAR_VIEWS } from '../../config/schema'
-import { newEventId, removeEvent } from '../../data/calendar'
+import { newEventId, removeEvent, saveEvent } from '../../data/calendar'
 import { loadOrg } from '../../data/org'
 import type { MessageKey } from '../../i18n/fr'
 import { dateLocale, useI18n } from '../../i18n/i18n'
@@ -21,6 +21,7 @@ import { monthStart, range } from './CalendarRange'
 import { EventForm } from './EventForm'
 import { useCalendar } from './useCalendar'
 import { Loading } from '../../layout/States'
+import { confirmDelete } from '../../layout/toast'
 
 const VIEW_KEYS: Record<(typeof CALENDAR_VIEWS)[number], MessageKey> = { month: 'calMonth', week: 'calWeek', agenda: 'calAgenda' }
 
@@ -174,9 +175,16 @@ function Board({ session, title }: { session: Active; title: string }) {
             </button>
             <button
               type="button"
-              className={buttonSecondary}
+              className="btn-danger"
               disabled={busy}
-              onClick={() => window.confirm(t('wsConfirmDelete')) && void run(() => removeEvent(open.event!.id)).then((ok) => ok && setOpen(null))}
+              onClick={() => {
+                const event = open.event!
+                const remove = () => removeEvent(event.id)
+                // Only its author can write an event anew, so only they are offered to undo.
+                if (event.createdBy === session.identity.uid) {
+                  confirmDelete(event.title, run, () => remove().then(() => setOpen(null)), () => saveEvent(session.identity.uid, event))
+                } else confirmDelete(event.title, run, () => remove().then(() => setOpen(null)))
+              }}
             >
               {t('actRemove')}
             </button>

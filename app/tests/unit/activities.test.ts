@@ -1,3 +1,4 @@
+import { inTerm, nextSaturday, saturdayFrom, termDays, TERMS } from '../../src/activities/term'
 import { describe, expect, it } from 'vitest'
 import { ACTIVITY_TYPES, findType, mergeTypes, isDriveUrl, progress, readState, scoutYear, statusOf } from '../../src/activities/model'
 
@@ -34,5 +35,18 @@ describe('activities', () => {
     expect(isDriveUrl('https://docs.google.com/document/d/x')).toBe(true)
     expect(isDriveUrl('https://drive.google.com.evil.example/x')).toBe(false)
     expect(isDriveUrl('http://drive.google.com/x')).toBe(false)
+  })
+})
+
+describe('trimestres', () => {
+  it('finds the Saturday for the next réunion', () => {
+    expect(saturdayFrom('2027-01-02')).toBe('2027-01-02')
+    expect(saturdayFrom('2027-01-03')).toBe('2027-01-09')
+    expect(nextSaturday('2027-01-02')).toBe('2027-01-09')
+    expect(nextSaturday('2026-12-31')).toBe('2027-01-02')
+  })
+
+  it('start and end on days that belong to them', () => {
+    for (const term of TERMS) for (const day of termDays(2026, term)) expect(inTerm(day, 2026, term)).toBe(true)
   })
 })

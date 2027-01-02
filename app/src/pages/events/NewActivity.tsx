@@ -44,9 +44,11 @@ export function NewActivity({ session, org, activities, initial, onDone, onCance
   const cp = isCp(session)
   // The Chef de Groupe plans for the whole group only; a CP only the patrouille's camps and days.
   const units = manager ? [] : org.units.filter((u) => u.active && session.access!.unitIds.includes(u.id) && (!cp || u.type === 'Troupe'))
+  // A patrouille's camps and days are its CP's to make, and the others are not.
+  const mine = (typeId: string) => PATROL_TYPES.includes(typeId) === cp
   const [start, setStart] = useState<Start>(isCp(session) ? 'blank' : initial)
   const [title, setTitle] = useState('')
-  const [chosenType, setType] = useState(isCp(session) ? 'journee-patrouille' : 'reunion')
+  const [chosenType, setType] = useState(isCp(session) ? 'journee-patrouille' : 'sortie')
   const [unit, setUnit] = useState<string | null>(null)
   const [subUnitId, setSubUnit] = useState('')
   const [fromDate, setFrom] = useState(today())
@@ -124,13 +126,13 @@ export function NewActivity({ session, org, activities, initial, onDone, onCance
           {t('dupTemplate')}
           <select required className={field} value={templateId} onChange={(e) => setTemplate(e.target.value)}>
             <option value="">—</option>
-            {templates.map((x) => (
+            {templates.filter((x) => mine(x.typeId)).map((x) => (
               <option key={x.id} value={x.id}>
                 {x.name} · {findType(types, x.typeId).label[language]}
               </option>
             ))}
           </select>
-          {templates.length === 0 && <span className="text-muted">{t('dupNoTemplates')}</span>}
+          {!templates.some((x) => mine(x.typeId)) && <span className="text-muted">{t('dupNoTemplates')}</span>}
         </label>
       )}
       {start === 'previous' && (
@@ -152,7 +154,7 @@ export function NewActivity({ session, org, activities, initial, onDone, onCance
               }}
             >
               <option value="">—</option>
-              {[...activities].reverse().map((a) => (
+              {[...activities].reverse().filter((a) => mine(a.typeId)).map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.title} ({day(a.fromDate)})
                 </option>
@@ -186,7 +188,7 @@ export function NewActivity({ session, org, activities, initial, onDone, onCance
         <label>
           {t('plnType')}
           <select className={field} value={chosenType} onChange={(e) => setType(e.target.value)}>
-            <TypeOptions types={cp ? types.filter((x) => PATROL_TYPES.includes(x.id)) : types} />
+            <TypeOptions types={types.filter((x) => mine(x.id) && x.category !== 'meetings')} />
           </select>
         </label>
       )}

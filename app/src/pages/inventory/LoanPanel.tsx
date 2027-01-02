@@ -14,6 +14,7 @@ import type { Unit } from '../../members/model'
 import { buttonPrimary, buttonSecondary, field } from '../AuthScreen'
 import { fill, quantityField, useQuantity } from './format'
 import { chip, unitNames } from './labels'
+import { ask } from '../../layout/Confirm'
 
 /**
  * Gives an entry the same operation id until it succeeds, so that a double click or a
@@ -233,7 +234,7 @@ export function LoanRow({ loan, units, items, busy, run, closeNeedId = null, lin
           </button>
         )}
         {reserved && (borrows || lends) && (
-          <button type="button" className={buttonSecondary} disabled={busy} onClick={() => window.confirm(t('invConfirmCancel')) && void run(() => cancelLoan(db, loan.id))}>
+          <button type="button" className={buttonSecondary} disabled={busy} onClick={() => void ask(t('invConfirmCancel'), { danger: true }).then((yes) => yes && run(() => cancelLoan(db, loan.id)))}>
             {t('invCancelReservation')}
           </button>
         )}
@@ -277,8 +278,9 @@ export function LoanRow({ loan, units, items, busy, run, closeNeedId = null, lin
               className={buttonSecondary}
               disabled={busy}
               onClick={() =>
-                window.confirm(t('invConfirmLost')) &&
-                void run(() => once(['lost', loan.id, goodValue], (op) => reportLost(db, uid, loan.id, Number(goodValue || 0), op)))
+                void ask(t('invConfirmLost'), { danger: true }).then(
+                  (yes) => yes && run(() => once(['lost', loan.id, goodValue], (op) => reportLost(db, uid, loan.id, Number(goodValue || 0), op))),
+                )
               }
             >
               {t('invLost')}

@@ -80,8 +80,8 @@ describe('app shell', () => {
     show('/inventory', config)
     expect(heading()).toBe('Page introuvable')
     const links = screen.getAllByRole('link').map((a) => a.textContent)
-    expect(links).not.toContain('Intendance')
-    expect(links.indexOf('Gestion du groupe')).toBeLessThan(links.indexOf('Accueil'))
+    expect(links).not.toContain('Stock')
+    expect(links.indexOf('Unités')).toBeLessThan(links.indexOf('Accueil'))
   })
 
   it.each([
@@ -109,7 +109,7 @@ describe('app shell', () => {
     config.navigation.hiddenFor.inventory = ['unitLeader']
     config.text.fr.homeTodo = 'Rien ici'
     show('/dashboard', config, unitLeader)
-    expect(screen.getAllByRole('link').map((a) => a.textContent)).not.toContain('Intendance')
+    expect(screen.getAllByRole('link').map((a) => a.textContent)).not.toContain('Stock')
     expect(screen.getAllByText('Rien ici').length).toBeGreaterThan(0)
   })
 })
@@ -118,9 +118,30 @@ describe('menu', () => {
   it('lists attendance and progression once, in the side menu', async () => {
     show('/attendance', defaultConfig, unitLeader)
     expect((await screen.findAllByRole('link', { name: 'Progression' })).length).toBe(1)
-    expect(screen.queryByRole('navigation', { name: 'Membres' })).toBeNull()
-    const bar = screen.getByRole('navigation', { name: 'Navigation rapide' })
-    expect([...bar.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Accueil', 'Activités', 'Calendrier'])
+    expect(screen.queryByRole('navigation', { name: 'Troupe' })).toBeNull()
+    expect(screen.queryByRole('navigation', { name: 'Navigation rapide' })).toBeNull()
+  })
+
+  it('keeps money and term objectives from a CP, and names their members page for them', async () => {
+    show('/treasury', defaultConfig, cp)
+    expect(heading()).toBe('Page introuvable')
+    expect(screen.queryByRole('link', { name: 'Objectifs du trimestre' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Ma patrouille' })).toBeTruthy()
+    cleanup()
+    show('/treasury', defaultConfig, unitLeader)
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Trésorerie')
+  })
+})
+
+describe('units and members', () => {
+  it('gives the Chef de Groupe the Unités, and a unit leader their members only', async () => {
+    show('/dashboard', defaultConfig, chief)
+    expect(screen.getByRole('link', { name: 'Unités' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Troupe' })).toBeNull()
+    cleanup()
+    show('/group', defaultConfig, unitLeader)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Troupe' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Unités' })).toBeNull()
   })
 })
 

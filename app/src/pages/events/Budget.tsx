@@ -17,6 +17,8 @@ import { useRegistrationRecords } from './Participants'
 import { leadsActivity, type Active } from './shared'
 import { useList } from './useRecords'
 import { Failure, Loading } from '../../layout/States'
+import { SwipeRow } from '../../layout/SwipeRow'
+import { confirmDelete } from '../../layout/toast'
 
 interface Draft {
   id?: string
@@ -224,7 +226,7 @@ export function Budget({ session, activity }: { session: Active; activity: Activ
                 </li>
               ))}
               {mine.map((l) => (
-                <li key={l.id} className="flex flex-wrap items-center gap-2 border-t border-line py-2">
+                <SwipeRow key={l.id} name={l.description} disabled={busy} onEdit={edits ? () => setEditing(toDraft(l)) : undefined} onRemove={edits ? () => confirmDelete(l.description, run, () => removeRecord(activity.id, 'budget', l.id), () => saveRecord(session.identity.uid, activity.id, 'budget', l)) : undefined} className="flex flex-wrap items-center gap-2 py-2">
                   <span className="mr-auto">
                     <strong>{l.description}</strong>
                     <span className="block text-muted">{[categories.label(l.categoryId), l.responsible].filter(Boolean).join(' · ')}</span>
@@ -240,20 +242,20 @@ export function Budget({ session, activity }: { session: Active; activity: Activ
                   </span>
                   {edits && (
                     <>
-                    <button type="button" className={buttonSecondary} onClick={() => setEditing(toDraft(l))}>
+                    <button type="button" className={`pointer-coarse:hidden ${buttonSecondary}`} onClick={() => setEditing(toDraft(l))}>
                       {t('edit')}
                     </button>
                     <button
                       type="button"
-                      className={buttonSecondary}
+                      className="pointer-coarse:hidden btn-danger"
                       disabled={busy}
-                      onClick={() => window.confirm(t('wsConfirmDelete')) && void run(() => removeRecord(activity.id, 'budget', l.id))}
+                      onClick={() => confirmDelete(l.description, run, () => removeRecord(activity.id, 'budget', l.id), () => saveRecord(session.identity.uid, activity.id, 'budget', l))}
                     >
                       {t('actRemove')}
                     </button>
                     </>
                   )}
-                </li>
+                </SwipeRow>
               ))}
             </ul>
           </section>

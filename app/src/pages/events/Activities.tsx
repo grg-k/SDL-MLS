@@ -61,7 +61,8 @@ export function Activities({ title }: { title: string }) {
   // Who may start one: chiefs for their unit, the Chef de Groupe for the whole group, a CP for the patrouille.
   const leader = isManager(session) || leadsUnits(session) || isCp(session)
 
-  const shown = activities.filter(
+  const planned = activities.filter((a) => findType(types, a.typeId).category !== 'meetings')
+  const shown = planned.filter(
     (a) =>
       scoutYear(a.fromDate) === year &&
       (!unit || a.unitId === unit) &&
@@ -155,7 +156,7 @@ export function Activities({ title }: { title: string }) {
             <button type="button" className={`${buttonPrimary} max-sm:col-span-2`} onClick={() => setAdding('blank')}>
               {t('actNew')}
             </button>
-            {activities.length > 0 && !isCp(session) && (
+            {planned.length > 0 && !isCp(session) && (
               <button type="button" className={buttonSecondary} onClick={() => setAdding('previous')}>
                 {t('dupButton')}
               </button>
@@ -164,10 +165,10 @@ export function Activities({ title }: { title: string }) {
         )}
       </div>
       {adding && (
-        <NewActivity key={adding} initial={adding} session={session} org={org} activities={activities} onDone={(id) => navigate(`/events/${id}`)} onCancel={() => { setAdding(null); set('new', '') }} />
+        <NewActivity key={adding} initial={adding} session={session} org={org} activities={planned} onDone={(id) => navigate(`/events/${id}`, { replace: true })} onCancel={() => { setAdding(null); set('new', '') }} />
       )}
       <div role="group" aria-label={t('plnCategory')} className="tabs mb-4">
-        {[{ id: '', label: t('prgAll') }, ...categories].map(({ id: c, label }) => (
+        {[{ id: '', label: t('prgAll') }, ...categories.filter((c) => c.id !== 'meetings')].map(({ id: c, label }) => (
           <button
             key={c}
             type="button"

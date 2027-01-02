@@ -11,6 +11,7 @@ import { field } from '../AuthScreen'
 import { card } from '../Page'
 import { PROGRESS_KEYS, progressChip } from './labels'
 import { Loading } from '../../layout/States'
+import { ask } from '../../layout/Confirm'
 
 type Loaded = Record<ProgressCatalog, Entry[]> & { progress: Progress }
 
@@ -72,9 +73,9 @@ export function MemberProgression({ member, branch, editable }: { member: Member
                           className={field}
                           disabled={busy}
                           value={award?.status ?? ''}
-                          onChange={(e) => {
+                          onChange={async (e) => {
                             const status = e.target.value as ProgressStatus | ''
-                            if (!status && award?.status === 'awarded' && !window.confirm(t('prgConfirmRemove'))) return
+                            if (!status && award?.status === 'awarded' && !(await ask(t('prgConfirmRemove'), { danger: true }))) return
                             void save(catalog, entry.id, status, status === 'awarded' ? today() : null)
                           }}
                         >

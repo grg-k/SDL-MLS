@@ -16,9 +16,12 @@ import { buttonPrimary, buttonSecondary, field } from '../AuthScreen'
 import { card, PageTitle } from '../Page'
 import { percent } from './labels'
 import { Failure, Loading } from '../../layout/States'
+import { ask } from '../../layout/Confirm'
 
-function NewSheet({ uid, org, members, sheets, ownSubUnitsOnly, onCancel }: {
+function NewSheet({ uid, org, members, sheets, ownSubUnitsOnly, initial, onCancel }: {
   uid: string
+  /** The day and Unité a réunion's roll call is for, when opened from it. */
+  initial: { date: string | null; unitId: string | null }
   sheets: Sheet[]
   org: Org
   members: Member[]
@@ -29,9 +32,9 @@ function NewSheet({ uid, org, members, sheets, ownSubUnitsOnly, onCancel }: {
   const navigate = useNavigate()
   const units = org.units.filter((u) => u.active)
   const [title, setTitle] = useState(t('attDefaultTitle'))
-  const [date, setDate] = useState(today())
+  const [date, setDate] = useState(initial.date ?? today())
   const [type, setType] = useState<Sheet['type']>('meeting')
-  const [unitId, setUnitId] = useState(units[0]?.id ?? '')
+  const [unitId, setUnitId] = useState(units.find((u) => u.id === initial.unitId)?.id ?? units[0]?.id ?? '')
   const [chosen, setChosen] = useState('')
   const [error, setError] = useState<MessageKey | null>(null)
   const [busy, setBusy] = useState(false)
@@ -46,11 +49,12 @@ function NewSheet({ uid, org, members, sheets, ownSubUnitsOnly, onCancel }: {
     if (Object.keys(records).length === 0) return setError('attEmptyRoster')
     // Two sheets for one meeting would count its attendance twice.
     const twin = sheets.some((s) => s.date === date && s.unitId === unitId && s.subUnitId === (subUnitId || null) && s.type === type)
-    if (twin && !window.confirm(t('attConfirmTwin'))) return
+    if (twin && !(await ask(t('attConfirmTwin')))) return
     setBusy(true)
     try {
       const id = await createSheet(uid, { title, date, type, unitId, subUnitId: subUnitId || null, records })
-      navigate(`/attendance/${id}`)
+      // A roll call started from somewhere else: "back" returns there, not to the empty form.
+      navigate(`/attendance/${id}`, { replace: window.location.search.includes('new=1') })
     } catch {
       setError('genericError')
       setBusy(false)
@@ -171,6 +175,7 @@ export function Attendance({ title }: { title: string }) {
           members={members}
           sheets={data.sheets}
           ownSubUnitsOnly={isCp(session)}
+          initial={{ date: params.get('date'), unitId: params.get('unit') }}
           onCancel={() => setAdding(false)}
         />
       ) : (

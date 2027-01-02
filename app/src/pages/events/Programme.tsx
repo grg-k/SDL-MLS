@@ -16,6 +16,9 @@ import { preparesActivity, type Active } from './shared'
 import { useList } from './useRecords'
 import { useStock } from './useStock'
 import { Failure, Loading } from '../../layout/States'
+import { SwipeRow } from '../../layout/SwipeRow'
+import { confirmDelete } from '../../layout/toast'
+import { Icon } from '../../layout/Icon'
 
 type Draft = Omit<ProgrammeEntry, 'id'> & { id?: string }
 const empty = (day: number, start = '09:00'): Draft => ({
@@ -59,8 +62,8 @@ function EquipmentRows({ rows, items, onChange }: { rows: Need[]; items: Item[];
             {t('invQuantity')}
             <input {...quantityField(items.find((x) => x.id === row.itemId)?.measure ?? 'piece')} className={field} value={row.quantity || ''} onChange={(e) => edit(i, { quantity: Number(e.target.value) })} />
           </label>
-          <button type="button" className={buttonSecondary} onClick={() => onChange(rows.filter((_, n) => n !== i))}>
-            {t('actRemove')}
+          <button type="button" className="inline-flex size-12 items-center justify-center self-end rounded-lg text-muted hover:bg-negative-soft hover:text-negative" aria-label={t('actRemove')} onClick={() => onChange(rows.filter((_, n) => n !== i))}>
+            <Icon name="trash" className="size-5" />
           </button>
         </div>
       ))}
@@ -205,7 +208,7 @@ export function Programme({ session, activity }: { session: Active; activity: Ac
               {today.map((e) => {
                 const clash = clashes[e.id]
                 return (
-                  <li key={e.id} className="mt-2 grid grid-cols-[4rem_1fr] gap-3 border-t border-line pt-2">
+                  <SwipeRow key={e.id} name={e.title} disabled={busy} onEdit={prepares && !editing ? () => setEditing(e) : undefined} onRemove={prepares && !editing ? () => confirmDelete(e.title, run, () => removeRecord(activity.id, 'programme', e.id), () => saveRecord(session.identity.uid, activity.id, 'programme', e)) : undefined} className="grid grid-cols-[4rem_1fr] gap-3 py-2">
                     <span className="font-bold text-primary tabular-nums">
                       {e.start}
                       <span className="block font-normal text-muted">{e.end}</span>
@@ -235,7 +238,7 @@ export function Programme({ session, activity }: { session: Active; activity: Ac
                       )}
                       {prepares && !editing && (
                         <div className="flex flex-wrap gap-x-3">
-                          <button type="button" className="min-h-11 font-semibold text-primary" onClick={() => setEditing(e)}>
+                          <button type="button" className="pointer-coarse:hidden min-h-11 font-semibold text-primary" onClick={() => setEditing(e)}>
                             {t('edit')}
                           </button>
                           <button type="button" className="min-h-11 font-semibold text-primary" onClick={() => setEditing({ ...e, id: undefined })}>
@@ -243,16 +246,16 @@ export function Programme({ session, activity }: { session: Active; activity: Ac
                           </button>
                           <button
                             type="button"
-                            className="min-h-11 font-semibold text-primary"
+                            className="pointer-coarse:hidden min-h-11 font-semibold text-negative"
                             disabled={busy}
-                            onClick={() => window.confirm(t('wsConfirmDelete')) && void run(() => removeRecord(activity.id, 'programme', e.id))}
+                            onClick={() => confirmDelete(e.title, run, () => removeRecord(activity.id, 'programme', e.id), () => saveRecord(session.identity.uid, activity.id, 'programme', e))}
                           >
                             {t('actRemove')}
                           </button>
                         </div>
                       )}
                     </div>
-                  </li>
+                  </SwipeRow>
                 )
               })}
             </ol>

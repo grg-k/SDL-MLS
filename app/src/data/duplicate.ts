@@ -24,7 +24,7 @@ export async function readContent(source: Activity, parts: readonly Part[]): Pro
     want('tasks', () => loadRecords(source.id, 'tasks')),
   ])
   return {
-    lines: parts.includes('lines') ? source.lines.map(({ itemId, what, quantity }) => ({ itemId, what, quantity })) : [],
+    lines: parts.includes('lines') ? source.lines.map(({ itemId, what, quantity, from }) => ({ itemId, what, quantity, ...(from ? { from } : {}) })) : [],
     programme: programme.map((e) => ({
       id: e.id, day: e.day, start: e.start, end: e.end, typeId: e.typeId, title: e.title, description: e.description,
       // Who leads changes from one year to the next.

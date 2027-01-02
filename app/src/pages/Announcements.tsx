@@ -23,6 +23,7 @@ import { useAction, useDay } from './inventory/LoanPanel'
 import { card, PageTitle } from './Page'
 import { AudiencePicker, nobody } from './calendar/Audience'
 import { Loading } from '../layout/States'
+import { confirmDelete } from '../layout/toast'
 
 const PRIORITY_KEYS: Record<Priority, MessageKey> = { normal: 'annNormal', important: 'annImportant', urgent: 'annUrgent' }
 const DURATIONS = [[1, 'annDay1'], [3, 'annDays3'], [7, 'annWeek1'], [14, 'annWeeks2'], [30, 'annMonth1']] as const
@@ -267,7 +268,7 @@ export function Announcements() {
                 <button type="button" className="min-h-11 font-semibold text-primary" onClick={() => setEditing(a)}>
                   {t('edit')}
                 </button>
-                <button type="button" className="min-h-11 font-semibold text-primary" onClick={() => window.confirm(t('wsConfirmDelete')) && void run(() => removeAnnouncement(a.id))}>
+                <button type="button" className="min-h-11 font-semibold text-negative" onClick={() => confirmDelete(a.title, run, () => removeAnnouncement(a.id))}>
                   {t('actRemove')}
                 </button>
               </>

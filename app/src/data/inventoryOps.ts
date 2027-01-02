@@ -13,7 +13,7 @@ import {
   type Transaction,
 } from 'firebase/firestore'
 import { GROUP_ID } from '../auth/model'
-import { isWhole, logTypes, SCALE, toStored, TRACKED, type ItemDetails, type LogType, type Measure, type MoveType, type Need } from '../inventory/model'
+import { isWhole, logTypes, type Item, SCALE, toStored, TRACKED, type ItemDetails, type LogType, type Measure, type MoveType, type Need } from '../inventory/model'
 import { fromDay, toDay } from '../members/day'
 import { today } from '../attendance/model'
 import { dayNumber, MAX_LOAN_DAYS, peak, shift, span, type Calendar } from '../inventory/calendar'
@@ -182,6 +182,12 @@ const EFFECTS: Record<LogType, (q: number) => Deltas> = {
   repair: (q) => ({ available: q, damaged: -q }),
   discard: (q) => ({ total: -q, damaged: -q }),
   missing: (q) => ({ total: -q, available: -q }),
+}
+
+/** Removing an item archives it: the history stays, and it can be brought back. */
+export function setActive(db: Firestore, uid: string, item: Item, active: boolean) {
+  const { name, categoryId, unitIds, subUnitId, kind, measure, condition, code, responsible, lendable, needsApproval, minStock, location, expiryDate } = item
+  return updateDetails(db, uid, item.id, { name, categoryId, unitIds, subUnitId, kind, measure, condition, code, responsible, lendable, needsApproval, minStock, location, expiryDate, active })
 }
 
 /** "We added, used, damaged, repaired, lost or threw away this much." */

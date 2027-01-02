@@ -1,7 +1,8 @@
 import { isCp } from '../../auth/model'
-import { toast } from '../../layout/toast'
+import { BackLink } from '../../layout/BackLink'
+import { toast, confirmDelete } from '../../layout/toast'
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { newRecords, STATUSES, tally, type Entry, type Sheet, type Status } from '../../attendance/model'
 import { useAuth } from '../../auth/context'
 import { deleteSheet, loadSheet, reopenSheet, saveSheet, SheetConflict } from '../../data/attendance'
@@ -15,6 +16,7 @@ import { buttonPrimary, buttonSecondary, field } from '../AuthScreen'
 import { card, PageTitle } from '../Page'
 import { STATUS_KEYS, STATUS_STYLES } from './labels'
 import { Loading } from '../../layout/States'
+import { ask } from '../../layout/Confirm'
 
 export function AttendanceSheet() {
   const { sessionId = '' } = useParams()
@@ -112,15 +114,9 @@ export function AttendanceSheet() {
 
   return (
     <>
-      <Link
-        to="/attendance"
-        onClick={(e) => {
-          if (dirty && !window.confirm(t('attConfirmLeave'))) e.preventDefault()
-        }}
-        className="back-link"
-      >
+      <BackLink to="/attendance" confirm={dirty ? () => ask(t('attConfirmLeave')) : undefined}>
         ← {t('attBack')}
-      </Link>
+      </BackLink>
       <PageTitle title={sheet.title} />
       <p className="-mt-4 mb-3 text-sm text-muted">
         {new Date(`${sheet.date}T12:00:00`).toLocaleDateString(dateLocale(language))} · {org.units.find((u) => u.id === sheet.unitId)?.name} ·{' '}
@@ -212,8 +208,7 @@ export function AttendanceSheet() {
               className={buttonSecondary}
               disabled={busy}
               onClick={() => {
-                if (count.unmarked && !window.confirm(t('attConfirmUnmarked'))) return
-                void run(() => saveSheet(uid, sheet, records, 'finalized'))
+                void (count.unmarked ? ask(t('attConfirmUnmarked')) : Promise.resolve(true)).then((yes) => void (yes && run(() => saveSheet(uid, sheet, records, 'finalized'))))
               }}
             >
               {t('attFinalize')}
@@ -224,10 +219,17 @@ export function AttendanceSheet() {
                 className={buttonSecondary}
                 disabled={busy}
                 onClick={() => {
-                  if (!window.confirm(t('attConfirmDelete'))) return
-                  void deleteSheet(sheet.id).then(
-                    () => navigate('/attendance'),
-                    () => setMessage('genericError'),
+                  confirmDelete(
+                    sheet.title,
+                    (remove) =>
+                      remove().then(
+                        () => true,
+                        () => {
+                          setMessage('genericError')
+                          return false
+                        },
+                      ),
+                    () => deleteSheet(sheet.id).then(() => navigate('/attendance')),
                   )
                 }}
               >

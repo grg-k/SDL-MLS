@@ -1,16 +1,19 @@
 import { useState } from 'react'
+import { SwipeRow } from '../../layout/SwipeRow'
+import { confirmDelete } from '../../layout/toast'
+import { Icon } from '../../layout/Icon'
 import { Sections } from '../../members/SectionList'
 import { type Section } from '../../members/sections'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { today } from '../../attendance/model'
 import { useAuth } from '../../auth/context'
 import { useConfig } from '../../config/config'
 import type { Entry } from '../../data/catalogs'
 import { manages } from '../../data/inventory'
-import { logStock } from '../../data/inventoryOps'
+import { logStock, setActive } from '../../data/inventoryOps'
 import { db } from '../../firebase/app'
 import { dateLocale, useI18n } from '../../i18n/i18n'
-import { isOut, KINDS, needsAttention, outstanding, type Item, type Kind, type Loan } from '../../inventory/model'
+import { isOut, KINDS, needsAttention, outstanding, type Item, type Kind, type Loan, onLoan } from '../../inventory/model'
 import { fold, type Unit } from '../../members/model'
 import { buttonSecondary, field } from '../AuthScreen'
 import { downloadCsv } from '../members/download'
@@ -20,6 +23,8 @@ import { card, ITEM_CONDITION_KEYS, KIND_KEYS, MEASURE_KEYS, unitNames } from '.
 import { useOperation } from './LoanPanel'
 import { QuickLog } from './QuickLog'
 import { Thumb } from './Thumb'
+
+const iconButton = 'inline-flex size-11 items-center justify-center rounded-lg text-muted hover:bg-primary-soft hover:text-primary'
 
 /** One stock (the units' or the group's) as a list that can be updated in place. */
 export function StockList({ items, units, categories, busy, run, filename, loans, split }: {
@@ -44,7 +49,9 @@ export function StockList({ items, units, categories, busy, run, filename, loans
   const [updating, setUpdating] = useState('')
   const { features } = useConfig()
   const once = useOperation()
+  const navigate = useNavigate()
   if (session.status !== 'active') return null
+  const remove = (i: Item) => confirmDelete(i.name, run, () => setActive(db, session.identity.uid, i, false), () => setActive(db, session.identity.uid, i, true))
 
   const categoryName = (id: string) => categories.find((c) => c.id === id)?.label[language] ?? ''
   const owner = (item: Item) => (item.unitIds.length ? unitNames(units, item.unitIds) : t('invGroupStock'))
@@ -119,7 +126,15 @@ export function StockList({ items, units, categories, busy, run, filename, loans
           {(list) => (
         <ul className="mt-2">
           {list.map((i) => (
-            <li key={i.id} className="border-t border-line py-2">
+            <SwipeRow
+              key={i.id}
+              name={i.name}
+              rowClassName="border-t border-line"
+              className="bg-white py-2"
+              disabled={busy}
+              onEdit={i.active && manages(session, i) ? () => navigate(`/inventory/${i.id}`, { state: { edit: true } }) : undefined}
+              onRemove={i.active && manages(session, i) && onLoan(i) === 0 ? () => remove(i) : undefined}
+            >
               <Link to={`/inventory/${i.id}`} className="flex min-h-11 items-center gap-3 hover:bg-canvas">
                 {features.inventoryPhotos && <Thumb itemId={i.id} />}
                 <span className="min-w-0 flex-1">
@@ -147,15 +162,27 @@ export function StockList({ items, units, categories, busy, run, filename, loans
               </Link>
               {i.active && manages(session, i) && (
                 <>
-                  <button
-                    type="button"
-                    aria-expanded={updating === i.id}
-                    aria-label={`${t(updating === i.id ? 'invClose' : 'invUpdate')} : ${i.name}`}
-                    className={`${buttonSecondary} mt-1`}
-                    onClick={() => setUpdating(updating === i.id ? '' : i.id)}
-                  >
-                    {t(updating === i.id ? 'invClose' : 'invUpdate')}
-                  </button>
+                  <div className="mt-1 flex items-center justify-end gap-1">
+                    <span className="pointer-coarse:hidden flex">
+                      <button type="button" className={iconButton} aria-label={`${t('edit')} : ${i.name}`} onClick={() => navigate(`/inventory/${i.id}`, { state: { edit: true } })}>
+                        <Icon name="edit" className="size-4" />
+                      </button>
+                      {onLoan(i) === 0 && (
+                        <button type="button" className={iconButton} aria-label={`${t('actRemove')} : ${i.name}`} disabled={busy} onClick={() => remove(i)}>
+                          <Icon name="trash" className="size-4" />
+                        </button>
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      aria-expanded={updating === i.id}
+                      aria-label={`${t(updating === i.id ? 'invClose' : 'invUpdate')} : ${i.name}`}
+                      className={buttonSecondary}
+                      onClick={() => setUpdating(updating === i.id ? '' : i.id)}
+                    >
+                      {t(updating === i.id ? 'invClose' : 'invUpdate')}
+                    </button>
+                  </div>
                   {updating === i.id && (
                     <div className="mt-3 rounded-xl bg-canvas p-3">
                       <QuickLog
@@ -167,7 +194,7 @@ export function StockList({ items, units, categories, busy, run, filename, loans
                   )}
                 </>
               )}
-            </li>
+            </SwipeRow>
           ))}
         </ul>
           )}

@@ -9,10 +9,13 @@ import { useI18n } from './i18n/i18n'
 import type { IconName } from './layout/Icon'
 import { OverviewProvider } from './layout/Overview'
 import { Shell, type NavEntry, type NavGroup } from './layout/Shell'
-import { Loading } from './layout/States'
+import { Splash } from './layout/Splash'
 import { ErrorBoundary, OfflineNotice } from './layout/Status'
 import { Toaster } from './layout/toast'
 import { AccessStatus } from './pages/AccessStatus'
+import { Soon } from './pages/Soon'
+import { Meeting } from './pages/meetings/Meeting'
+import { Meetings } from './pages/meetings/Meetings'
 import { Account } from './pages/Account'
 import { Home } from './pages/home/Home'
 import { Login } from './pages/Login'
@@ -60,26 +63,27 @@ function menu(modules: ModuleId[], { label, t, manager, leader, accounts }: { la
           : []),
       ]
     : []
+  // The Chef de Groupe reaches members through their Unité; a unit's chiefs go straight to their own.
+  const units: NavEntry[] = manager && modules.includes('group') ? [{ to: '/group', label: t('units'), icon: 'grid' }] : []
   const group: NavEntry[] = [
-    ...(modules.includes('group')
-      ? ([
-          { to: '/group', label: t('units'), icon: 'grid' },
-          ...(accounts ? [{ to: '/group?tab=accounts', label: t('manageAccess'), icon: 'user' } satisfies NavEntry] : []),
-        ] satisfies NavEntry[])
-      : []),
+    ...(accounts && modules.includes('group') ? [{ to: '/group?tab=accounts', label: t('manageAccess'), icon: 'user' } satisfies NavEntry] : []),
+    { to: '/library', label: t('navLibrary'), icon: 'book' },
     { to: '/announcements', label: t('annTitle'), icon: 'megaphone' },
   ]
   const at = (ids: ModuleId[]) => {
     const found = modules.findIndex((id) => ids.includes(id))
     return found < 0 ? modules.length : found
   }
-  const main: ModuleId[] = ['dashboard', 'events', 'calendar']
-  const people: ModuleId[] = ['members', 'attendance', 'progression']
+  const meetings: NavEntry[] = modules.includes('events') ? [{ to: '/meetings', label: t('navMeetings'), icon: 'clipboard' }] : []
+  const main: ModuleId[] = ['dashboard', 'attendance', 'events']
+  const people: ModuleId[] = units.length ? ['progression'] : ['members', 'progression']
+  const treasury: NavEntry[] = leader ? [{ to: '/treasury', label: t('navTreasury'), icon: 'wallet' }] : []
   return [
-    { at: at(main), title: t('navMain'), items: pick(main) },
-    { at: at(people), title: label('members'), items: pick(people) },
+    { at: at(main), title: t('navMain'), items: [...pick(['dashboard']), ...meetings, ...pick(['attendance', 'events']), ...treasury] },
+    { at: at(['members', 'progression']), title: manager ? t('navPeople') : label('members'), items: [...units, ...pick(people)] },
+    { at: at(['calendar']), title: t('navPlanning'), items: pick(['calendar']) },
     { at: at(['inventory']), title: label('inventory'), items: inventory },
-    { at: at(['group']), title: manager ? label('group') : t('navGroup'), items: group },
+    { at: at(['group']), title: t('navMore'), items: group },
   ]
     .filter((g) => g.items.length > 0)
     .sort((a, b) => a.at - b.at)
@@ -105,7 +109,7 @@ export function App() {
   const { session } = useAuth()
   const { pathname } = useLocation()
 
-  if (session.status === 'loading') return <div className="p-6"><Loading /></div>
+  if (session.status === 'loading') return <Splash />
   if (session.status === 'signedOut') {
     return (
       <Routes>
@@ -121,7 +125,7 @@ export function App() {
   if (isOwnerOnly(session)) {
     return (
       <ErrorBoundary resetKey={pathname}>
-        <Suspense fallback={<div className="p-6"><Loading /></div>}>
+        <Suspense fallback={<Splash />}>
           <OfflineNotice />
           <Toaster />
           <Routes>
@@ -139,20 +143,20 @@ export function App() {
   // Menu visibility only: it never changes what the rules allow.
   const role = session.access?.enabled && !session.isOwner ? session.access.role : null
   const visible = modules.filter((id) => !role || !(hiddenFor as Partial<Record<ModuleId, string[]>>)[id]?.includes(role))
+  const leader = manager || leadsUnits(session)
+  // A CP / Sizainier only ever sees their own patrol's members.
+  const label = (id: ModuleId) => (id === 'members' && role === 'subUnitLeader' ? t('navMyPatrol') : labels[id][language])
   const groups = menu(visible, {
-    label: (id) => labels[id][language],
+    label,
     t,
     manager,
-    leader: manager || leadsUnits(session),
+    leader,
     accounts: manager || isUnitChief(session),
   })
-  const bar = (['dashboard', 'events', 'calendar'] as const)
-    .filter((id) => visible.includes(id))
-    .map((id) => ({ to: `/${id}`, label: labels[id][language], icon: ICONS[id] }))
 
   return (
     <ErrorBoundary resetKey={pathname}>
-    <Suspense fallback={<div className="p-6"><Loading /></div>}>
+    <Suspense fallback={<Splash />}>
       <OfflineNotice />
       <Toaster />
       {previewing && (
@@ -172,7 +176,6 @@ export function App() {
               <Shell
                 heading={t('mainMenu')}
                 groups={groups}
-                bar={bar}
                 footerLink={session.isOwner ? { to: '/admin', label: t('platformAdmin') } : undefined}
               />
             </OverviewProvider>
@@ -189,7 +192,7 @@ export function App() {
                 ) : id === 'calendar' ? (
                   <CalendarPage title={labels[id][language]} />
                 ) : id === 'group' ? (
-                  <Group title={labels[id][language]} />
+                  <Group title={t('units')} />
                 ) : id === 'attendance' ? (
                   <Attendance title={labels[id][language]} />
                 ) : id === 'inventory' ? (
@@ -197,13 +200,17 @@ export function App() {
                 ) : id === 'events' ? (
                   <Activities title={labels[id][language]} />
                 ) : id === 'members' ? (
-                  <Members title={labels[id][language]} />
+                  <Members title={label(id)} />
                 ) : (
                   <Progression title={labels[id][language]} />
                 )
               }
             />
           ))}
+          {leader && <Route path="treasury" element={<Soon title={t('navTreasury')} body={t('soonTreasury')} />} />}
+          {isModuleEnabled(config, 'events') && <Route path="meetings" element={<Meetings title={t('navMeetings')} />} />}
+          {isModuleEnabled(config, 'events') && <Route path="meetings/:eventId" element={<Meeting />} />}
+          <Route path="library" element={<Soon title={t('navLibrary')} body={t('soonLibrary')} />} />
           {isModuleEnabled(config, 'inventory') && <Route path="inventory/history" element={<History />} />}
           {isModuleEnabled(config, 'inventory') && <Route path="inventory/verify" element={<Verify />} />}
           {DETAIL_ROUTES.filter((r) => isModuleEnabled(config, r.module)).map((r) => (

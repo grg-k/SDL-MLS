@@ -1,11 +1,11 @@
 import { doc, getDoc } from 'firebase/firestore'
 import { useState, type FormEvent } from 'react'
 import {
-  CORE_SECTIONS, isDriveUrl, isLive, SECTION_KEYS, SECTIONS, STATUS_KEYS,
+  CORE_SECTIONS, isDriveUrl, isLive, PATROL_TYPES, SECTION_KEYS, SECTIONS, STATUS_KEYS,
 } from '../../activities/model'
 import { useTypes } from '../../activities/useKinds'
 import { useConfig } from '../../config/config'
-import { lineId, setActivityState, setArchived, setReady, updateDetails, type Activity } from '../../data/activities'
+import { lineId, setActivityState, setArchived, setReady, setRemarks, updateDetails, type Activity } from '../../data/activities'
 import { loansPath, needsPath, releaseHold } from '../../data/inventoryOps'
 import { db } from '../../firebase/app'
 import { useI18n } from '../../i18n/i18n'
@@ -14,6 +14,7 @@ import { Refusal, useAction } from '../inventory/LoanPanel'
 import { card } from '../Page'
 import { leadsActivity, preparesActivity, visibleSections, type Active } from './shared'
 import { TypeOptions } from './TypeOptions'
+import { ask } from '../../layout/Confirm'
 
 /** True while something is reserved, asked for or out for this activity: those keep the old dates. */
 async function holdsEquipment(activity: Activity) {
@@ -59,7 +60,8 @@ function EditForm({ activity, onDone }: { activity: Activity; onDone: () => void
       <label>
         {t('plnType')}
         <select className={field} value={form.typeId} onChange={(e) => set({ typeId: e.target.value })}>
-          <TypeOptions types={types} current={activity.typeId} />
+          {/* A patrouille's camp or day stays one, and nothing else becomes one. */}
+          <TypeOptions types={types.filter((x) => PATROL_TYPES.includes(x.id) === PATROL_TYPES.includes(activity.typeId))} current={activity.typeId} />
         </select>
       </label>
       <label>
@@ -123,6 +125,41 @@ function EditForm({ activity, onDone }: { activity: Activity; onDone: () => void
   )
 }
 
+/** The maîtrise writes; the patrouille's CP reads. */
+function Remarks({ activity, writes }: { activity: Activity; writes: boolean }) {
+  const { t } = useI18n()
+  const saved = activity.remarks ?? ''
+  const [text, setText] = useState(saved)
+  const { busy, error, run } = useAction()
+  if (!writes && !saved) return null
+  return (
+    <section className={card}>
+      {writes ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            void run(() => setRemarks(activity.id, text.trim()))
+          }}
+        >
+          <label className="block text-base font-bold">
+            {t('wsRemarks')}
+            <textarea className={`${field} py-2 font-normal`} rows={3} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
+          </label>
+          <button type="submit" className={`${buttonSecondary} mt-2`} disabled={busy || text.trim() === saved}>
+            {t('save')}
+          </button>
+          <Refusal error={error} />
+        </form>
+      ) : (
+        <>
+          <h2 className="mb-2 text-base font-bold">{t('wsRemarks')}</h2>
+          <p className="whitespace-pre-line">{saved}</p>
+        </>
+      )}
+    </section>
+  )
+}
+
 export function Overview({ session, activity }: { session: Active; activity: Activity }) {
   const { t } = useI18n()
   const { features } = useConfig()
@@ -135,7 +172,7 @@ export function Overview({ session, activity }: { session: Active; activity: Act
 
   // The state only changes once everything unused has really been freed.
   const end = async (state: 'completed' | 'cancelled') => {
-    if (state === 'cancelled' && !window.confirm(t('actConfirmCancel'))) return
+    if (state === 'cancelled' && !(await ask(t('actConfirmCancel'), { danger: true }))) return
     await run(async () => {
       if (features.inventory && activity.unitId !== null) for (const line of activity.lines) await releaseHold(db, lineId(activity, line))
       await setActivityState(activity.id, state)
@@ -146,6 +183,7 @@ export function Overview({ session, activity }: { session: Active; activity: Act
 
   return (
     <>
+      {PATROL_TYPES.includes(activity.typeId) && <Remarks key={activity.id} activity={activity} writes={leads} />}
       <section className={card}>
         <h2 className="mb-2 text-base font-bold">{t('wsPreparation')}</h2>
         <ul>

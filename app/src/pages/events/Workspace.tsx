@@ -1,6 +1,7 @@
 import { isManager } from '../../auth/model'
+import { BackLink } from '../../layout/BackLink'
 import { useEffect, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { findType, isDriveUrl, isLive, progress, SECTION_KEYS, statusOf, type Section } from '../../activities/model'
 import { useTypes } from '../../activities/useKinds'
 import { today } from '../../attendance/model'
@@ -66,6 +67,7 @@ function Header({ session, activity }: { session: Active; activity: Activity }) 
 
 /** Everything about one activity, in one place. */
 export function Workspace() {
+  const types = useTypes()
   const { eventId = '' } = useParams()
   const { session } = useAuth()
   const { features } = useConfig()
@@ -88,15 +90,18 @@ export function Workspace() {
   if (activity === null) return <PageTitle title={t('pageNotFound')} />
   if (!activity) return <Loading />
 
+  // A réunion has its own, simpler file.
+  if (findType(types, activity.typeId).category === 'meetings') return <Navigate to={`/meetings/${activity.id}`} replace />
+
   const tabs: ('overview' | Section)[] = ['overview', ...visibleSections(session, activity, features.inventory)]
   const tab = tabs.find((x) => x === params.get('tab')) ?? 'overview'
   const open = (next: string) => setParams(next === 'overview' ? {} : { tab: next }, { replace: true })
 
   return (
     <>
-      <Link to="/events" className="back-link print:hidden">
+      <BackLink to="/events" className="print:hidden">
         ← {t('invBack')}
-      </Link>
+      </BackLink>
       <Header session={session} activity={activity} />
       <nav aria-label={t('wsSections')} className="tabs mb-4 lg:flex-wrap print:hidden">
         {tabs.map((x) => (

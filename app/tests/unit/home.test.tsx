@@ -85,6 +85,6 @@ describe('homepage during an activity', () => {
   it('lists the menu by category', async () => {
     show('/dashboard')
     const menu = screen.getByRole('navigation', { name: 'Menu principal' })
-    expect([...menu.querySelectorAll('p')].map((p) => p.textContent)).toEqual(['Principal', 'Membres', 'Intendance', 'Le groupe'])
+    expect([...menu.querySelectorAll('p')].map((p) => p.textContent)).toEqual(['Principal', 'Troupe', 'Planning', 'Matériel', 'Plus'])
   })
 })

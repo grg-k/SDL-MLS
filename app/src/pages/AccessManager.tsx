@@ -10,6 +10,7 @@ import { useI18n } from '../i18n/i18n'
 import { buttonPrimary, buttonSecondary, field } from './AuthScreen'
 import { PageTitle } from './Page'
 import { Loading } from '../layout/States'
+import { ask } from '../layout/Confirm'
 
 const card = 'panel mb-4'
 const row = 'flex flex-wrap items-center justify-between gap-3 border-t border-line py-3 first:border-t-0'
@@ -149,12 +150,12 @@ export function AccessManager() {
   const roles = assignableRoles(session)
   const me = session.identity.uid
 
-  const run = async (action: () => Promise<unknown>) => {
+  const run = async (action: () => Promise<unknown>, done = () => toast('saved')) => {
     setMessage(null)
     try {
       await action()
       setEditing(null)
-      toast('saved')
+      done()
       await reload()
     } catch {
       setMessage('genericError')
@@ -245,8 +246,8 @@ export function AccessManager() {
                         <button
                           type="button"
                           className={buttonSecondary}
-                          onClick={() => {
-                            if (access.enabled && !window.confirm(`${t('confirmDisable')} ${p.displayName} ?`)) return
+                          onClick={async () => {
+                            if (access.enabled && !(await ask(`${t('confirmDisable')} ${p.displayName} ?`, { danger: true }))) return
                             void run(() => saveAccess(me, p.uid, { ...access, enabled: !access.enabled }, false))
                           }}
                         >
@@ -273,7 +274,7 @@ export function AccessManager() {
                   </span>
                 </div>
                 {roles.includes(i.role) && (
-                  <button type="button" className={buttonSecondary} onClick={() => void run(() => cancelInvitation(i.email))}>
+                  <button type="button" className={buttonSecondary} onClick={() => void ask('', { name: i.email, danger: true }).then((yes) => void (yes && run(() => cancelInvitation(i.email), () => toast('removed', { name: i.email }))))}>
                     {t('cancel')}
                   </button>
                 )}

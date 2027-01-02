@@ -1,4 +1,4 @@
-import { arrayRemove, arrayUnion, collection, doc, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, type DocumentData } from 'firebase/firestore'
+import { arrayRemove, arrayUnion, collection, doc, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, writeBatch, type DocumentData } from 'firebase/firestore'
 import { GROUP_ID, isCp, isManager, type Session } from '../auth/model'
 import { ACTIVITY_TYPES, findType, PATROL_TYPES, readState, type Section, type State } from '../activities/model'
 import { db } from '../firebase/app'
@@ -12,6 +12,8 @@ export interface Line {
   itemId: string | null
   what: string
   quantity: number
+  /** Where something brought comes from, or who brings it. */
+  from?: string
 }
 
 export interface Activity {
@@ -37,6 +39,11 @@ export interface Activity {
   /** HH:MM, or empty when no hours were given. */
   startTime?: string
   endTime?: string
+  /** A réunion's but and note, as in the trimestre's programme. */
+  aim?: string
+  note?: string
+  /** What the maîtrise has to say about a patrouille's camp or day. */
+  remarks?: string
   /** The activity this one was copied from. */
   sourceId: string | null
   capacity: number | null
@@ -76,7 +83,8 @@ export function watchActivities(session: Active, onList: (list: Activity[]) => v
   const queries = isManager(session)
     ? [query(all)]
     : isCp(session)
-      ? [query(all, where('subUnitId', 'in', session.access!.subUnitIds), where('typeId', 'in', PATROL_TYPES))]
+      ? // Only their own patrouille's camps and days: what the maîtrise prepares is not theirs to see.
+        [query(all, where('subUnitId', 'in', session.access!.subUnitIds), where('typeId', 'in', PATROL_TYPES))]
       : [null, ...session.access!.unitIds].map((id) => query(all, where('unitId', '==', id)))
   const parts: Activity[][] = queries.map(() => [])
   const stops = queries.map((q, i) =>
@@ -107,6 +115,15 @@ export const removeLine = (id: string, line: Line) => change(id, { lines: arrayR
 export const setActivityState = (id: string, state: State) => change(id, { state })
 export const setArchived = (id: string, archived: boolean) => change(id, { archived })
 export const setReady = (id: string, section: Section, ready: boolean) => change(id, { ready: ready ? arrayUnion(section) : arrayRemove(section) })
+export const setRemarks = (id: string, remarks: string) => change(id, { remarks })
+/** Moves réunions to new days in one write, so that none is left doubled. */
+export function setMeetingDays(days: { id: string; day: string }[]) {
+  const batch = writeBatch(db)
+  for (const { id, day } of days) batch.update(doc(db, path, id), { fromDate: fromDay(day), toDate: fromDay(day), updatedAt: serverTimestamp() })
+  return batch.commit()
+}
+export const updateMeeting = (id: string, { fromDate, toDate, ...rest }: Pick<Activity, 'title' | 'aim' | 'note' | 'fromDate' | 'toDate'>) =>
+  change(id, { ...rest, fromDate: fromDay(fromDate), toDate: fromDay(toDate) })
 export function updateDetails(id: string, { fromDate, toDate, ...rest }: Pick<Activity, 'title' | 'typeId' | 'fromDate' | 'toDate' | 'place' | 'capacity' | 'driveUrl' | 'leads' | 'sections' | 'startTime' | 'endTime'>) {
   return change(id, { ...rest, fromDate: fromDay(fromDate), toDate: fromDay(toDate) })
 }

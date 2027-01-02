@@ -50,11 +50,11 @@
   "navigation": {
     "order": [
       "dashboard",
-      "events",
-      "calendar",
-      "members",
       "attendance",
+      "events",
+      "members",
       "progression",
+      "calendar",
       "inventory",
       "group"
     ],
@@ -64,20 +64,20 @@
         "en": "Home"
       },
       "members": {
-        "fr": "Membres",
-        "en": "Members"
+        "fr": "Troupe",
+        "en": "Troupe"
       },
       "attendance": {
         "fr": "Présences",
         "en": "Attendance"
       },
       "inventory": {
-        "fr": "Intendance",
-        "en": "Inventory"
+        "fr": "Matériel",
+        "en": "Equipment"
       },
       "events": {
-        "fr": "Activités",
-        "en": "Activities"
+        "fr": "Camps et activités",
+        "en": "Camps and activities"
       },
       "progression": {
         "fr": "Progression",

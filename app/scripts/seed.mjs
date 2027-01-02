@@ -172,7 +172,7 @@ const gear = async (id, name, category, unitIds, measure, total, over = {}) => {
     available: (total - out - damaged) * 1000,
     damaged: damaged * 1000,
     minStock: minStock * 1000,
-    location: 'Local du groupe',
+    location: 'Local',
     expiryDate: null,
     active: true,
     lastMoveId: 'seed',
@@ -210,7 +210,7 @@ await put('groups/mls/activities/patrouille', {
   sections: ['programme', 'materials', 'budget', 'documents', 'participants', 'tasks'], ready: [], driveUrl: '', leads: 'Paul Patrouille', archived: false, sourceId: null,
 })
 await put('groups/mls/activities/reunion', {
-  title: 'Réunion', unitId: 'troupe', capacity: null, count: 0, lastMember: null, place: 'Local du groupe', fromDate: soon, toDate: soon,
+  title: 'Réunion', unitId: 'troupe', capacity: null, count: 0, lastMember: null, place: 'Local', fromDate: soon, toDate: soon,
   state: 'scheduled', createdBy: 'seed', updatedAt: new Date(), lines: [], typeId: 'reunion', subUnitId: null,
   sections: ['programme', 'materials', 'budget', 'documents'], ready: [], driveUrl: '', leads: '', archived: false, sourceId: null,
 })

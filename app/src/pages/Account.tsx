@@ -13,6 +13,7 @@ import { LanguageSwitch } from '../layout/LanguageSwitch'
 import { useOverview } from '../layout/Overview'
 import { toast } from '../layout/toast'
 import { PageTitle } from './Page'
+import { ask } from '../layout/Confirm'
 
 /** One setting: what it is, a line of help, and its control. */
 function Row({ title, help, children }: { title: string; help?: string; children: ReactNode }) {
@@ -34,12 +35,12 @@ function Picture({ uid, name }: { uid: string; name: string }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<MessageKey | null>(null)
 
-  const run = async (action: () => Promise<unknown>) => {
+  const run = async (action: () => Promise<unknown>, done = () => toast('saved')) => {
     setBusy(true)
     setError(null)
     try {
       await action()
-      toast('saved')
+      done()
     } catch (e) {
       setError(e instanceof ImageError ? 'accPhotoBad' : 'genericError')
     } finally {
@@ -66,7 +67,7 @@ function Picture({ uid, name }: { uid: string; name: string }) {
         />
       </label>
       {src && (
-        <button type="button" className="min-h-11 font-bold text-negative underline" disabled={busy} onClick={() => void run(() => removeAvatar(uid))}>
+        <button type="button" className="min-h-11 font-bold text-negative underline" disabled={busy} onClick={() => void ask('', { name: t('accPhotoName'), danger: true }).then((yes) => void (yes && run(() => removeAvatar(uid), () => toast('removed', { name: t('accPhotoName') }))))}>
           {t('accPhotoRemove')}
         </button>
       )}

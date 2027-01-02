@@ -97,6 +97,17 @@ describe('patrouille camps and days', () => {
     await assertFails(getDoc(at(as('cp'), 'whole')))
   })
 
+  it('are made by the CP, then changed and remarked on by the unit’s chiefs', async () => {
+    await assertFails(setDoc(at(as('unit'), 'theirs'), day({ createdBy: 'unit' })))
+    await assertFails(setDoc(at(as('cp'), 'noted'), day({ remarks: 'Bien' })))
+    await assertSucceeds(setDoc(at(as('cp'), 'mine'), day()))
+    await assertSucceeds(updateDoc(at(as('unit'), 'mine'), { title: 'Revu', remarks: 'Prévoir la trousse', ...stamp }))
+    await assertSucceeds(updateDoc(at(as('cp'), 'mine'), { title: 'Fait', ...stamp }))
+    await assertFails(updateDoc(at(as('cp'), 'mine'), { remarks: '', ...stamp }))
+    await assertFails(updateDoc(at(as('unit'), 'mine'), { typeId: 'sortie', ...stamp }))
+    await assertFails(updateDoc(at(as('unit'), 'camp'), { typeId: 'camp-patrouille', subUnitId: 'aigles', ...stamp }))
+  })
+
   it('leave a unit’s activities out of the Chef de Groupe’s hands', async () => {
     await assertSucceeds(getDoc(at(as('chief'), 'camp')))
     await assertFails(updateDoc(at(as('chief'), 'camp'), { title: 'x', ...stamp }))

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { BackLink } from '../../layout/BackLink'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/context'
 import { isManager, leadsUnits, type Session } from '../../auth/model'
@@ -39,7 +40,7 @@ function Row({ session, item }: { session: Active; item: Item }) {
 
   return (
     <li className="border-t border-line py-3">
-      <Link to={`/inventory/${item.id}`} className="font-semibold text-primary">
+      <Link to={`/inventory/${item.id}`} className="inline-flex min-h-11 items-center font-semibold text-primary">
         {item.name}
       </Link>
       <p>{fill(t('invExpectedQty'), { quantity: quantity(item.available, item.measure) })}</p>
@@ -92,9 +93,9 @@ export function Verify() {
 
   return (
     <>
-      <Link to="/inventory" className="back-link">
+      <BackLink to="/inventory">
         ← {t('invBack')}
-      </Link>
+      </BackLink>
       <PageTitle title={t('invVerify')} />
       <section className={card}>
         <p className="mb-2 text-muted">{t('invVerifyHelp')}</p>
