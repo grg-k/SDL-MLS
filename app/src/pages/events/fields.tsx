@@ -5,7 +5,7 @@ import { fromMinor, type Currency } from '../../data/registrations'
 import type { MessageKey } from '../../i18n/fr'
 import { dateLocale, useI18n } from '../../i18n/i18n'
 import { buttonPrimary, buttonSecondary } from '../AuthScreen'
-import { Refusal } from '../inventory/LoanPanel'
+import { Refusal } from '../../layout/action'
 import { card } from '../Page'
 
 export function useMoney() {

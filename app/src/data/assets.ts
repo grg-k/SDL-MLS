@@ -1,8 +1,8 @@
 import { collection, doc, getDocs, setDoc, updateDoc } from 'firebase/firestore'
 import { db } from '../firebase/app'
 
-export const MAX_BYTES = 150 * 1024
-export const BUDGET_BYTES = 10 * 1024 * 1024
+const MAX_BYTES = 150 * 1024
+const BUDGET_BYTES = 10 * 1024 * 1024
 const TYPES = ['image/png', 'image/jpeg', 'image/webp']
 
 export interface Asset {

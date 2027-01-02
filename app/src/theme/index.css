@@ -38,7 +38,6 @@
   --radius-2xl: 1.25rem;
 
   /* Flat surfaces: borders tell them apart. Only what floats (dialogs, menus, messages) casts a shadow. */
-  --shadow-card: 0 0 #0000;
   --shadow-lift: 0 2px 4px rgb(18 38 58 / 0.07), 0 14px 28px -10px rgb(18 38 58 / 0.22);
 }
 
@@ -83,7 +82,7 @@ html[data-density='compact'] {
   @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 text-base font-bold transition-[background-color,border-color,box-shadow,scale] duration-150 enabled:active:scale-[0.97] [&:is(a)]:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-55;
 }
 @utility btn-primary {
-  @apply btn bg-primary text-on-primary shadow-card hover:bg-primary-dark hover:shadow-lift;
+  @apply btn bg-primary text-on-primary hover:bg-primary-dark hover:shadow-lift;
 }
 @utility btn-secondary {
   @apply btn border-2 border-line bg-white text-ink hover:border-primary hover:bg-primary-soft;
@@ -96,7 +95,7 @@ html[data-density='compact'] {
 }
 /* A white content surface. */
 @utility panel {
-  @apply rounded-xl border border-line bg-white p-3 text-sm shadow-card sm:p-6;
+  @apply rounded-xl border border-line bg-white p-3 text-sm sm:p-6;
 }
 @utility section-title {
   @apply text-xl font-bold;
@@ -109,7 +108,7 @@ html[data-density='compact'] {
 }
 /* Underlined tabs; they wrap rather than run off a phone's screen. */
 @utility tabs {
-  @apply flex w-fit max-w-full flex-wrap gap-1 rounded-xl border border-line bg-white p-1 shadow-card;
+  @apply flex w-fit max-w-full flex-wrap gap-1 rounded-xl border border-line bg-white p-1;
 }
 @utility tab {
   &.tab-on {
@@ -190,10 +189,6 @@ html[data-density='compact'] {
 }
 
 @layer base {
-  section.rounded-2xl,
-  form.rounded-2xl {
-    box-shadow: var(--shadow-card);
-  }
 }
 
 :focus-visible {

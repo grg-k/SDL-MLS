@@ -7,3 +7,4 @@ dist/
 !.env.example
 # Backups hold personal data: never in the repository.
 mls-backup-*.json
+*.tsbuildinfo

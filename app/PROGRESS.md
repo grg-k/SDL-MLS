@@ -1,12 +1,12 @@
 # Project progress
 
-Read this first, then `docs/IMPLEMENTATION_PLAN.md`. The original handoff is in `../SDL-MLS/Groupe-Mont-La-Salle-Design/` (outside this repository).
+Read this first, then `docs/IMPLEMENTATION_PLAN.md`. The original handoff is in `../SDL-MLS/Groupe-Mont-La-Salle-Design/` (in this repository).
 
 ## Current state (2026-12-31)
 
-Phases 0 and 2 to 10, the redesigns and the profile types are built, committed and run on local emulators. **Nothing is deployed. No Firebase project, no real data, no remote. Next: the owner's review, then a preview release (docs/RELEASE.md).**
+Phases 0 and 2 to 10, the redesigns and the profile types are built, committed and run on local emulators. **Nothing is deployed. No Firebase project, no real data. Next: the owner's review, then a preview release (docs/RELEASE.md).**
 
-- Current code: branch `ux-friendly`. `main` and the older branches are behind it.
+- Current code: branch `main`, pushed to GitHub.
 - Owner decision (2026-12-28): no publishing until the platform is finished and tested locally. Phase 1 moves to just before release.
 - Checked 2026-12-31: typecheck and 94 unit tests pass. Permission tests last recorded: 184 (2026-12-30).
 - The last full audit (docs/AUDIT.md) is from 2026-12-29 and predates the redesigns and the profile types.

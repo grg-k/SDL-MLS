@@ -159,7 +159,7 @@ export function Shell({ heading, groups, footerLink }: {
                       aria-current={entry.to === here ? 'page' : undefined}
                       onClick={() => setOpen(false)}
                       title={narrow ? entry.label : undefined}
-                      className={`${slim('lg:justify-center lg:px-0')} flex min-h-11 items-center gap-3 rounded-lg px-3 text-base font-semibold transition-colors duration-150 ${entry.to === here ? 'bg-primary text-on-primary shadow-card' : 'hover:bg-primary-soft'}`}
+                      className={`${slim('lg:justify-center lg:px-0')} flex min-h-11 items-center gap-3 rounded-lg px-3 text-base font-semibold transition-colors duration-150 ${entry.to === here ? 'bg-primary text-on-primary' : 'hover:bg-primary-soft'}`}
                     >
                       {entry.icon && <Icon name={entry.icon} />}
                       <span className={slim('lg:sr-only')}>{entry.label}</span>

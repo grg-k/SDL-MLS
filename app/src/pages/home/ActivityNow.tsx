@@ -14,7 +14,7 @@ import { Cover } from '../events/Cover'
 import { preparesActivity, ProgressBar, StatusChip, visibleSections, type Active } from '../events/shared'
 import { useList } from '../events/useRecords'
 import { fill, useQuantity } from '../inventory/format'
-import { useDay } from '../inventory/LoanPanel'
+import { useDay } from '../../layout/action'
 import { MEAL_KEYS, useNextMeal, useProgramme } from './useProgramme'
 
 /** The unit's photograph, else the cover of the type of activity, else a plain brand band. */

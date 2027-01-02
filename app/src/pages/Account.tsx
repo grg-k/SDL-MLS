@@ -139,7 +139,7 @@ export function Account() {
             <input type="checkbox" className="peer sr-only" checked={offlineEnabled()} onChange={(e) => setOffline(e.target.checked)} />
             <span
               aria-hidden="true"
-              className="relative h-8 w-14 shrink-0 rounded-full bg-muted/40 transition-colors after:absolute after:top-1 after:left-1 after:size-6 after:rounded-full after:bg-white after:shadow-card after:transition-[translate] peer-checked:bg-positive peer-checked:after:translate-x-6 peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"
+              className="relative h-8 w-14 shrink-0 rounded-full bg-muted/40 transition-colors after:absolute after:top-1 after:left-1 after:size-6 after:rounded-full after:bg-white after:after:transition-[translate] peer-checked:bg-positive peer-checked:after:translate-x-6 peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"
             />
             <span className="sr-only">{t('offEnable')}</span>
           </label>

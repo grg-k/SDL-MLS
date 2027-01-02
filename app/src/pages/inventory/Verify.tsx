@@ -12,7 +12,8 @@ import { buttonPrimary, buttonSecondary, field } from '../AuthScreen'
 import { PageTitle } from '../Page'
 import { fill, quantityField, useQuantity } from './format'
 import { card } from './labels'
-import { Refusal, useAction, useOperation } from './LoanPanel'
+import { Refusal, useAction } from '../../layout/action'
+import { useOperation } from './LoanPanel'
 import { Loading } from '../../layout/States'
 
 type Active = Extract<Session, { status: 'active' }>

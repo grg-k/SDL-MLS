@@ -86,7 +86,7 @@ export async function saveFees(db: Firestore, uid: string, activityId: string, m
 
 export class LedgerError extends Error {}
 
-export const newPaymentId = (db: Firestore) => doc(collection(db, 'operations')).id
+const newPaymentId = (db: Firestore) => doc(collection(db, 'operations')).id
 
 /** Records money received or given back. The same id twice records it once. */
 export async function recordPayment(

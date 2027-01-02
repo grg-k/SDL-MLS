@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { PATROL_TYPES } from '../activities/model'
 import { useSearchParams } from 'react-router-dom'
 import { today } from '../attendance/model'
 import { useConfig } from '../config/config'
@@ -19,7 +20,7 @@ import { buttonPrimary, buttonSecondary, field } from './AuthScreen'
 import { RecordForm } from './events/fields'
 import type { Active } from './events/shared'
 import { fill } from './inventory/format'
-import { useAction, useDay } from './inventory/LoanPanel'
+import { useAction, useDay } from '../layout/action'
 import { card, PageTitle } from './Page'
 import { AudiencePicker, nobody } from './calendar/Audience'
 import { Loading } from '../layout/States'
@@ -27,9 +28,6 @@ import { confirmDelete } from '../layout/toast'
 
 const PRIORITY_KEYS: Record<Priority, MessageKey> = { normal: 'annNormal', important: 'annImportant', urgent: 'annUrgent' }
 const DURATIONS = [[1, 'annDay1'], [3, 'annDays3'], [7, 'annWeek1'], [14, 'annWeeks2'], [30, 'annMonth1']] as const
-/** The activities a CP can open. */
-const PATROL_TYPES = ['camp-patrouille', 'journee-patrouille']
-const localDay = (time: number) => new Date(time - new Date(time).getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
 
 /** A unit's chiefs write to their own units; the Chef de Groupe to anyone but CPs. */
 const blank = (session: Active): Announcement => ({
@@ -97,7 +95,7 @@ function Form({ session, org, initial, onDone }: { session: Active; org: Org; in
   }
   const save = async () => {
     if (nobody(a)) return setProblem('calAudience')
-    if (a.expiresOn && a.expiresOn < localDay(a.publishAt)) return setProblem('calBadDates')
+    if (a.expiresOn && a.expiresOn < today(new Date(a.publishAt))) return setProblem('calBadDates')
     if (!(await run(() => saveAnnouncement(session.identity.uid, { ...a, title: a.message.trim().slice(0, 80), forCps: leadsUnits(session) || a.forCps })))) return
     // The picture it no longer shows is not kept.
     if (initial.picture && initial.picture !== a.picture) void removePicture(initial.picture).catch(() => {})
@@ -163,10 +161,10 @@ function Form({ session, org, initial, onDone }: { session: Active; org: Org; in
             <input
               type="date"
               className={field}
-              value={localDay(a.publishAt)}
+              value={today(new Date(a.publishAt))}
               onChange={(e) => {
                 if (!e.target.value) return
-                const publishAt = e.target.value === localDay(Date.now()) ? Date.now() : new Date(`${e.target.value}T00:00`).getTime()
+                const publishAt = e.target.value === today(new Date(Date.now())) ? Date.now() : new Date(`${e.target.value}T00:00`).getTime()
                 // The chosen length of time moves with the day.
                 set({ publishAt, expiresOn: lasts ? dayAfter(publishAt, lasts) : a.expiresOn })
               }}

@@ -5,7 +5,7 @@ import { db } from '../firebase/app'
 
 /** One list each for the Unité, its haute patrouille and its chiefs. The chiefs' is not shown to a CP. */
 export type Audience = 'unit' | 'haute' | 'chefs'
-export const RESULTS = ['', 'reached', 'missed', 'continue'] as const
+const RESULTS = ['', 'reached', 'missed', 'continue'] as const
 export interface Objective {
   text: string
   /** The chief concerned, as written. Empty on the other lists. */

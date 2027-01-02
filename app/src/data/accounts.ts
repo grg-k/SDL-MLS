@@ -21,7 +21,7 @@ export interface Profile {
   displayName: string
   email: string
 }
-export type Invitation = Assignment & { email: string }
+type Invitation = Assignment & { email: string }
 export interface Unit {
   id: string
   name: string

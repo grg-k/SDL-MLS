@@ -12,7 +12,7 @@ import { field } from '../AuthScreen'
 import { RecordForm } from '../events/fields'
 import type { Active } from '../events/shared'
 import { fill } from '../inventory/format'
-import { useAction } from '../inventory/LoanPanel'
+import { useAction } from '../../layout/action'
 import { AudiencePicker, nobody } from './Audience'
 
 const REPEAT_KEYS: Record<Repeat, MessageKey> = { none: 'calRepeatNone', weekly: 'calRepeatWeekly', biweekly: 'calRepeatBiweekly', monthly: 'calRepeatMonthly' }

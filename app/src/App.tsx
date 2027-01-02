@@ -14,8 +14,6 @@ import { ErrorBoundary, OfflineNotice } from './layout/Status'
 import { Toaster } from './layout/toast'
 import { AccessStatus } from './pages/AccessStatus'
 import { Soon } from './pages/Soon'
-import { Meeting } from './pages/meetings/Meeting'
-import { Meetings } from './pages/meetings/Meetings'
 import { Account } from './pages/Account'
 import { Home } from './pages/home/Home'
 import { Login } from './pages/Login'
@@ -28,6 +26,8 @@ const MemberProfile = lazy(() => import('./pages/members/MemberProfile').then((m
 const Members = lazy(() => import('./pages/members/Members').then((m) => ({ default: m.Members })))
 const Attendance = lazy(() => import('./pages/attendance/Attendance').then((m) => ({ default: m.Attendance })))
 const AttendanceSheet = lazy(() => import('./pages/attendance/AttendanceSheet').then((m) => ({ default: m.AttendanceSheet })))
+const Meetings = lazy(() => import('./pages/meetings/Meetings').then((m) => ({ default: m.Meetings })))
+const Meeting = lazy(() => import('./pages/meetings/Meeting').then((m) => ({ default: m.Meeting })))
 const Inventory = lazy(() => import('./pages/inventory/Inventory').then((m) => ({ default: m.Inventory })))
 const Workspace = lazy(() => import('./pages/events/Workspace').then((m) => ({ default: m.Workspace })))
 const Activities = lazy(() => import('./pages/events/Activities').then((m) => ({ default: m.Activities })))

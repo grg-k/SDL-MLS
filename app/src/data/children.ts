@@ -155,11 +155,12 @@ export async function loadDirectory(): Promise<Person[]> {
 /** Each leader keeps their own entry up to date; nothing else depends on it. */
 export async function publishMe(session: Extract<Session, { status: 'active' }>) {
   const uid = session.identity.uid
-  const name = (await getDoc(doc(db, 'users', uid))).data()?.displayName
+  const ref = doc(db, `${group}/directory`, uid)
+  const [user, listed] = await Promise.all([getDoc(doc(db, 'users', uid)), getDoc(ref)])
+  const name = user.data()?.displayName
   if (!name) return
   const unitIds = session.isOwner ? [] : (session.access?.unitIds ?? [])
-  const ref = doc(db, `${group}/directory`, uid)
-  const current = (await getDoc(ref)).data()
+  const current = listed.data()
   if (current?.name === name && JSON.stringify(current?.unitIds) === JSON.stringify(unitIds)) return
   await setDoc(ref, { name, unitIds, updatedAt: serverTimestamp() })
 }

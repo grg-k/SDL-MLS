@@ -2,7 +2,7 @@ import { isManager, isOwnerOnly, leadsUnits, type Session } from '../auth/model'
 import { BRANCH_NAMES, BRANCHES, type Branch, type Sex } from './branches'
 
 /** How a list is cut up: by branche for the group, by sous-unité for a Unité's own chiefs. */
-export type Grouping = 'branch' | 'patrol' | 'none'
+type Grouping = 'branch' | 'patrol' | 'none'
 export const groupingFor = (session: Extract<Session, { status: 'active' }>): Grouping =>
   isManager(session) || isOwnerOnly(session) ? 'branch' : leadsUnits(session) ? 'patrol' : 'none'
 
@@ -11,7 +11,7 @@ export const SHARED = 'shared'
 /** Where a thing belongs. `null` means the group itself: the Maîtrise de Groupe. */
 export type Place = { unitId: string; subUnitId?: string | null } | null
 
-export type Tone = 'meute' | 'troupe' | 'clan' | 'mdg' | 'none'
+type Tone = 'meute' | 'troupe' | 'clan' | 'mdg' | 'none'
 export interface Section<T> {
   key: string
   title: string

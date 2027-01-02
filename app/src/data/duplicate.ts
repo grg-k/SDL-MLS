@@ -40,7 +40,7 @@ export async function readContent(source: Activity, parts: readonly Part[]): Pro
   }
 }
 
-export interface NewFrom {
+interface NewFrom {
   title: string
   typeId: string
   unitId: string | null

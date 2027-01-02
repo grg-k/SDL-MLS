@@ -1,13 +1,12 @@
-import { toast } from '../../layout/toast'
+import { useDay } from '../../layout/action'
 import { useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { today } from '../../attendance/model'
 import { useAuth } from '../../auth/context'
 import { isManager, ledUnits } from '../../auth/model'
-import { acceptOffer, cancelLoan, collectLoan, declineOffer, newOperationId, reportLost, returnLoan, StockError } from '../../data/inventoryOps'
+import { acceptOffer, cancelLoan, collectLoan, declineOffer, newOperationId, reportLost, returnLoan } from '../../data/inventoryOps'
 import { db } from '../../firebase/app'
-import type { MessageKey } from '../../i18n/fr'
-import { dateLocale, useI18n } from '../../i18n/i18n'
+import { useI18n } from '../../i18n/i18n'
 import { dayNumber, isoDay, lateOut, MAX_LOAN_DAYS, type Calendar } from '../../inventory/calendar'
 import { isOverdue, outstanding, type Item, type Loan, type Measure } from '../../inventory/model'
 import type { Unit } from '../../members/model'
@@ -30,42 +29,6 @@ export function useOperation() {
     pending.current.delete(key)
     return result
   }
-}
-
-/** Runs a stock action and says plainly why it was refused. */
-export function useAction(reload?: () => Promise<void>) {
-  const [error, setError] = useState<MessageKey | null>(null)
-  const [busy, setBusy] = useState(false)
-  const run = async (action: () => Promise<unknown>) => {
-    setBusy(true)
-    setError(null)
-    try {
-      await action()
-      toast()
-      return true
-    } catch (e) {
-      setError(e instanceof StockError ? 'invStockError' : 'genericError')
-      return false
-    } finally {
-      await reload?.()
-      setBusy(false)
-    }
-  }
-  return { error, busy, run }
-}
-
-export function Refusal({ error }: { error: MessageKey | null }) {
-  const { t } = useI18n()
-  return (
-    <p role="alert" className="mb-3 font-semibold text-negative empty:hidden">
-      {error && t(error)}
-    </p>
-  )
-}
-
-export function useDay() {
-  const { language } = useI18n()
-  return (value: string | number) => new Date(typeof value === 'string' ? `${value}T12:00:00` : value).toLocaleDateString(dateLocale(language))
 }
 
 /**

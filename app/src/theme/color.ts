@@ -1,4 +1,4 @@
-export const INK = '#142B40'
+const INK = '#142B40'
 
 function luminance(hex: string): number {
   const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => {

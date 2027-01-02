@@ -2,14 +2,14 @@ import { useState } from 'react'
 import { byTime, conflicts, consolidate, needKey, type Need, type ProgrammeEntry } from '../../activities/plan'
 import { useCatalog } from '../../activities/useKinds'
 import { useConfig } from '../../config/config'
-import { addLine, newActivityId, type Activity } from '../../data/activities'
+import { addLine, newLineKey, type Activity } from '../../data/activities'
 import { removeRecord, saveRecord } from '../../data/children'
 import { useI18n } from '../../i18n/i18n'
 import { isDriveUrl } from '../../activities/model'
 import type { Item } from '../../inventory/model'
 import { buttonPrimary, buttonSecondary, field } from '../AuthScreen'
 import { fill, quantityField, useQuantity } from '../inventory/format'
-import { Refusal, useAction } from '../inventory/LoanPanel'
+import { Refusal, useAction } from '../../layout/action'
 import { card } from '../Page'
 import { RecordForm, useDays } from './fields'
 import { preparesActivity, type Active } from './shared'
@@ -106,7 +106,7 @@ export function Programme({ session, activity }: { session: Active; activity: Ac
   }
   const addToMaterials = () =>
     run(async () => {
-      for (const n of unlisted.slice(0, 40 - activity.lines.length)) await addLine(activity.id, { ...n, key: newActivityId().slice(0, 8) })
+      for (const n of unlisted.slice(0, 40 - activity.lines.length)) await addLine(activity.id, { ...n, key: newLineKey() })
     })
 
   const form = editing && (

@@ -74,7 +74,7 @@ export interface Need {
 }
 
 /** An answer to a need, or equipment taken out; once agreed it stays open until it is back. */
-export type LoanState = 'offered' | 'declined' | 'reserved' | 'cancelled' | 'open' | 'partial' | 'closed'
+type LoanState = 'offered' | 'declined' | 'reserved' | 'cancelled' | 'open' | 'partial' | 'closed'
 
 export interface Loan {
   id: string
@@ -98,7 +98,7 @@ export interface Loan {
 }
 
 /** What a leader can simply record about their own stock. */
-export const LOG_TYPES = ['add', 'use', 'damage', 'repair', 'discard', 'missing'] as const
+const LOG_TYPES = ['add', 'use', 'damage', 'repair', 'discard', 'missing'] as const
 export type LogType = (typeof LOG_TYPES)[number]
 export type MoveType = LogType | 'create' | 'checkout' | 'return' | 'lost' | 'details' | 'correct'
 

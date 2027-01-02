@@ -4,11 +4,11 @@ import { EDITABLE_KEYS, SHARED_TITLES } from '../i18n/keys'
 import { contrast, onColor } from '../theme/color'
 import { STATIC_ASSETS } from './staticAssets'
 
-export const MODULE_IDS = ['dashboard', 'members', 'attendance', 'inventory', 'events', 'calendar', 'progression', 'group'] as const
+const MODULE_IDS = ['dashboard', 'members', 'attendance', 'inventory', 'events', 'calendar', 'progression', 'group'] as const
 /** The dashboard and group management are always in the menu of those allowed to see them. */
 export const HIDEABLE_MODULES = ['members', 'attendance', 'inventory', 'events', 'progression'] as const
 export const FEATURE_IDS = ['inventory', 'attendance', 'events', 'progression'] as const
-export const WIDGET_IDS = [
+const WIDGET_IDS = [
   'activeMembers',
   'attendanceRate',
   'inventoryAlerts',
@@ -20,7 +20,7 @@ export const WIDGET_IDS = [
 export type ModuleId = (typeof MODULE_IDS)[number]
 
 const label = z.string().trim().min(1).max(80)
-export const bilingual = z.strictObject({ fr: label, en: label })
+const bilingual = z.strictObject({ fr: label, en: label })
 export type Bilingual = z.infer<typeof bilingual>
 const hex = z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'colour')
 
@@ -48,7 +48,7 @@ const category = z.strictObject({ label: bilingual, color: hex })
 const picture = z.string().regex(/^[A-Za-z0-9]{0,40}$/)
 const monthDay = z.string().regex(/^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/, 'date')
 
-export const BUILT_IN_CATEGORIES = {
+const BUILT_IN_CATEGORIES = {
   camps: { label: { fr: 'Camps', en: 'Camps' }, color: '#0E8644' },
   meetings: { label: { fr: 'Réunions', en: 'Meetings' }, color: '#004990' },
   outings: { label: { fr: 'Sorties', en: 'Outings' }, color: '#B45309' },

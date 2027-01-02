@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { needKey, shoppingList, type Ingredient, type Meal } from '../../activities/plan'
 import { useCatalog } from '../../activities/useKinds'
-import { addLine, newActivityId, type Activity } from '../../data/activities'
+import { addLine, newLineKey, type Activity } from '../../data/activities'
 import { removeRecord, saveRecord } from '../../data/children'
 import { CURRENCIES, fromMinor, toMinor, type Currency } from '../../data/registrations'
 import type { MessageKey } from '../../i18n/fr'
@@ -10,7 +10,7 @@ import { MEASURES, type Item, type Measure } from '../../inventory/model'
 import { buttonPrimary, buttonSecondary, field } from '../AuthScreen'
 import { fill, useQuantity } from '../inventory/format'
 import { MEASURE_KEYS } from '../inventory/labels'
-import { Refusal, useAction } from '../inventory/LoanPanel'
+import { Refusal, useAction } from '../../layout/action'
 import { downloadCsv } from '../members/download'
 import { card } from '../Page'
 import { RecordForm, useDays, useMoney } from './fields'
@@ -275,7 +275,7 @@ export function Menu({ session, activity }: { session: Active; activity: Activit
                 onClick={() =>
                   void run(async () => {
                     for (const r of unlisted.slice(0, 40 - activity.lines.length)) {
-                      await addLine(activity.id, { key: newActivityId().slice(0, 8), itemId: r.itemId, what: r.name, quantity: r.quantity })
+                      await addLine(activity.id, { key: newLineKey(), itemId: r.itemId, what: r.name, quantity: r.quantity })
                     }
                   })
                 }

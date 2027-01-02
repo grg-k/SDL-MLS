@@ -1,4 +1,5 @@
 import { collection, onSnapshot, query, where } from 'firebase/firestore'
+import { useMoney } from './fields'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { isOpen } from '../../activities/model'
@@ -19,7 +20,8 @@ import { dateLocale, useI18n } from '../../i18n/i18n'
 import { fold, type Member } from '../../members/model'
 import { buttonPrimary, buttonSecondary, field } from '../AuthScreen'
 import { fill } from '../inventory/format'
-import { useAction, useOperation, Refusal } from '../inventory/LoanPanel'
+import { useAction, Refusal } from '../../layout/action'
+import { useOperation } from '../inventory/LoanPanel'
 import { downloadCsv } from '../members/download'
 import { card } from '../Page'
 import type { Active } from './shared'
@@ -53,12 +55,6 @@ export function useRegistrationRecords<T>(session: Active, path: string, enabled
     return () => stops.forEach((stop) => stop())
   }, [session, path, enabled])
   return records
-}
-
-function useMoney() {
-  const { language } = useI18n()
-  return (minor: number, currency: Currency) =>
-    `${fromMinor(minor, currency).toLocaleString(dateLocale(language), { maximumFractionDigits: 2 })} ${currency}`
 }
 
 /** Consent and both fee ledgers of one member. */

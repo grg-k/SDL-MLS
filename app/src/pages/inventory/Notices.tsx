@@ -9,7 +9,8 @@ import type { Item } from '../../inventory/model'
 import type { Notice, NoticeKind, Viewer } from '../../inventory/notices'
 import type { Unit } from '../../members/model'
 import { fill } from './format'
-import { Refusal, useAction, useDay, useOperation } from './LoanPanel'
+import { Refusal, useAction, useDay } from '../../layout/action'
+import { useOperation } from './LoanPanel'
 import { QuickLog } from './QuickLog'
 import { logStock } from '../../data/inventoryOps'
 import { db } from '../../firebase/app'
@@ -39,12 +40,12 @@ export const viewerOf = (session: Active): Viewer => ({
     manages(session, item) || (isCp(session) && item.unitIds.some((id) => session.access!.unitIds.includes(id))),
 })
 
-export function NoticeList({ list, units, limit }: { list: Notice[]; units: Unit[]; limit?: number }) {
+export function NoticeList({ list, units }: { list: Notice[]; units: Unit[] }) {
   const { t } = useI18n()
   const day = useDay()
   return (
     <ul>
-      {list.slice(0, limit).map((n) => (
+      {list.map((n) => (
         <li key={n.key} className="border-t border-line">
           <Link
             to={['request', 'offer', 'collect', 'reserved', 'declined'].includes(n.kind) || !n.itemId ? '/inventory?tab=borrow' : `/inventory/${n.itemId}`}

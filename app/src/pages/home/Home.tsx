@@ -320,10 +320,10 @@ function Reminder({ x }: { x: Todo }) {
   )
 }
 
-function TodoRow({ x, className = '' }: { x: Todo; className?: string }) {
+function TodoRow({ x }: { x: Todo }) {
   const { t } = useI18n()
   return (
-    <div className={`flex items-center gap-3 ${className}`}>
+    <div className="flex items-center gap-3">
       {x.done ? (
         <input type="checkbox" className="size-5 shrink-0" aria-label={`${t('todoDone')} : ${x.text}`} onChange={x.done} />
       ) : (
@@ -394,7 +394,7 @@ function QuickActions({ half }: { half: boolean }) {
           <li key={a.to} className="screen-in" style={{ animationDelay: `${i * 60}ms` }}>
             <Link
               to={a.to}
-              className={`group flex h-full flex-col items-start gap-3 rounded-xl border-2 border-line bg-white p-4 shadow-card transition-[border-color,box-shadow,translate,scale] duration-200 hover:-translate-y-0.5 hover:border-primary hover:shadow-lift active:scale-[0.98] ${half ? '' : 'sm:flex-row sm:items-center'}`}
+              className={`group flex h-full flex-col items-start gap-3 rounded-xl border-2 border-line bg-white p-4 transition-[border-color,box-shadow,translate,scale] duration-200 hover:-translate-y-0.5 hover:border-primary hover:shadow-lift active:scale-[0.98] ${half ? '' : 'sm:flex-row sm:items-center'}`}
             >
               <span className={`inline-flex size-12 shrink-0 items-center justify-center rounded-full ${a.tone}`}>
                 <Icon name={a.icon} className="size-6" />

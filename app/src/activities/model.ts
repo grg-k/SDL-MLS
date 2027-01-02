@@ -70,7 +70,7 @@ export const SECTION_KEYS: Record<Section | 'overview', MessageKey> = {
   bilan: 'wsBilan',
 }
 
-export const STATES = ['draft', 'preparation', 'scheduled', 'completed', 'cancelled'] as const
+const STATES = ['draft', 'preparation', 'scheduled', 'completed', 'cancelled'] as const
 export type State = (typeof STATES)[number]
 /** "Ongoing" is never stored: it follows from the dates. */
 export type Status = State | 'ongoing'

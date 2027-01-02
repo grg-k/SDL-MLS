@@ -9,7 +9,7 @@ import type { MessageKey } from '../../i18n/fr'
 import { useI18n } from '../../i18n/i18n'
 import { buttonPrimary, buttonSecondary, field } from '../AuthScreen'
 import { fill } from '../inventory/format'
-import { Refusal, useAction } from '../inventory/LoanPanel'
+import { Refusal, useAction } from '../../layout/action'
 import { downloadCsv } from '../members/download'
 import { card } from '../Page'
 import { RecordForm, useMoney } from './fields'
@@ -38,7 +38,7 @@ const toDraft = (l: BudgetLine): Draft => ({
   actual: l.actual === null ? '' : String(fromMinor(l.actual, l.currency)),
 })
 
-export function useBudget(session: Active, activity: Activity) {
+function useBudget(session: Active, activity: Activity) {
   const lines = useList(activity.id, 'budget')
   const meals = useList(activity.id, 'meals')
   const fees = Object.values(useRegistrationRecords<Fees>(session, feesPath(activity.id), true))

@@ -3,7 +3,7 @@ import type { Term } from '../../activities/term'
 import { saveObjectives, watchObjectives, type Audience, type Objective } from '../../data/objectives'
 import { useI18n } from '../../i18n/i18n'
 import { buttonPrimary, buttonSecondary, field } from '../AuthScreen'
-import { Refusal, useAction } from '../inventory/LoanPanel'
+import { Refusal, useAction } from '../../layout/action'
 
 /** One objective per line, as in a document. Among the chiefs', a line ending with ":" names the chief. */
 const written = (items: Objective[]) =>

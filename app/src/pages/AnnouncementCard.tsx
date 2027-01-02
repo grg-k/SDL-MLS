@@ -7,7 +7,7 @@ import { usePicture } from '../data/pictures'
 import { useI18n } from '../i18n/i18n'
 import { Avatar } from '../layout/Avatar'
 import { Icon } from '../layout/Icon'
-import { useDay } from './inventory/LoanPanel'
+import { useDay } from '../layout/action'
 
 export const ACKNOWLEDGED = 'mls:acknowledged'
 

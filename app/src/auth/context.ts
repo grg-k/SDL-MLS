@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react'
 import type { Session } from './model'
 
-export interface AuthActions {
+interface AuthActions {
   signInWithGoogle: () => Promise<void>
   signIn: (email: string, password: string) => Promise<void>
   register: (name: string, email: string, password: string) => Promise<void>

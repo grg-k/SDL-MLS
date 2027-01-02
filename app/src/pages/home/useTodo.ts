@@ -21,7 +21,7 @@ import { ACKNOWLEDGED } from '../AnnouncementCard'
 import { preparesActivity, type Active } from '../events/shared'
 import { fill } from '../inventory/format'
 import { unitNames } from '../inventory/labels'
-import { useDay } from '../inventory/LoanPanel'
+import { useDay } from '../../layout/action'
 import { NOTICE_KEYS, viewerOf } from '../inventory/Notices'
 
 export interface Todo {

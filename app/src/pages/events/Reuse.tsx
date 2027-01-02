@@ -8,7 +8,7 @@ import { doc, getDoc } from 'firebase/firestore'
 import { GROUP_ID } from '../../auth/model'
 import { useI18n } from '../../i18n/i18n'
 import { buttonSecondary, field } from '../AuthScreen'
-import { Refusal, useAction } from '../inventory/LoanPanel'
+import { Refusal, useAction } from '../../layout/action'
 import { card } from '../Page'
 import type { Active } from './shared'
 

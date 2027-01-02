@@ -1,7 +1,7 @@
 import { shortName } from './branches'
 import { fold, nameKey, type Member, type Org } from './model'
 
-export const MAX_ROWS = 500
+const MAX_ROWS = 500
 export const HEADERS = ['Prénom', 'Nom', 'Unité', 'Sous-unité', 'Date d’adhésion'] as const
 
 /** Accepted column titles, in French or English. */
@@ -76,7 +76,7 @@ export function parseDay(value: string): string | null | undefined {
   return date.toISOString().slice(0, 10)
 }
 
-export type RowProblem = 'mbrErrName' | 'mbrErrUnit' | 'mbrErrSubUnit' | 'mbrErrScope' | 'mbrErrDate'
+type RowProblem = 'mbrErrName' | 'mbrErrUnit' | 'mbrErrSubUnit' | 'mbrErrScope' | 'mbrErrDate'
 
 export interface ImportRow {
   line: number

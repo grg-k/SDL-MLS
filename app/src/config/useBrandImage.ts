@@ -5,7 +5,7 @@ import { useI18n } from '../i18n/i18n'
 import { defaultConfig, useConfig } from './config'
 import { STATIC_ASSETS } from './staticAssets'
 
-export type BrandSlot = 'crest' | 'wordmark' | 'affiliate'
+type BrandSlot = 'crest' | 'wordmark' | 'affiliate'
 
 // Uploaded images never change once created, so one read per visit is enough.
 const cache = new Map<string, Promise<string | null>>()

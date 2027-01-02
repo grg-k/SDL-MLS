@@ -14,7 +14,7 @@ import type { MessageKey } from '../../i18n/fr'
 import { dateLocale, useI18n } from '../../i18n/i18n'
 import type { Org } from '../../members/model'
 import { buttonPrimary, buttonSecondary, field } from '../AuthScreen'
-import { Refusal, useAction, useDay } from '../inventory/LoanPanel'
+import { Refusal, useAction, useDay } from '../../layout/action'
 import { card, PageTitle } from '../Page'
 import type { Active } from '../events/shared'
 import { monthStart, range } from './CalendarRange'
@@ -34,7 +34,7 @@ function mayEdit(session: Active, e: CalendarEvent, subUnitEvents: boolean) {
   return subUnitEvents && !!e.subUnitId && a.subUnitIds.includes(e.subUnitId) && e.unitIds.length === 0
 }
 
-export function blankEvent(session: Active, org: Org, day: string): CalendarEvent {
+function blankEvent(session: Active, org: Org, day: string): CalendarEvent {
   const manager = isManager(session)
   const cp = isCp(session)
   const unitId = manager ? null : (session.access!.unitIds[0] ?? null)

@@ -1,12 +1,10 @@
 import { useState } from 'react'
+import { entries } from './material'
 import { useI18n } from '../../i18n/i18n'
 import { Icon } from '../../layout/Icon'
 import { buttonSecondary } from '../AuthScreen'
-import { MaterialPicker, type NewLine } from '../events/Materials'
+import { MaterialPicker, type NewLine } from '../events/MaterialForms'
 import type { Active } from '../events/shared'
-
-/** One entry per line or comma, as a game's material is written. */
-export const entries = (text: string) => text.split(/[\n,;]+/).map((e) => e.replace(/^[\s\-•*]+/, '').trim()).filter(Boolean)
 
 /** A game's material: picked as on the meeting's list, which receives it when the file is saved. */
 export function GameMaterial({ session, money, value, onChange, onAdd }: {

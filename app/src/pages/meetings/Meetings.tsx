@@ -15,7 +15,7 @@ import { Failure, Loading } from '../../layout/States'
 import type { Org } from '../../members/model'
 import { AllUnits, UnitPicker } from '../../members/UnitPicker'
 import { buttonPrimary, buttonSecondary, field } from '../AuthScreen'
-import { Refusal, useAction } from '../inventory/LoanPanel'
+import { Refusal, useAction } from '../../layout/action'
 import { PageTitle } from '../Page'
 import { AimSelect } from './AimSelect'
 import { Objectives } from './Objectives'
@@ -84,7 +84,6 @@ export function Meetings({ title }: { title: string }) {
 
   // The days stay where they are: the réunions take them in their new order.
   const move = (from: number, to: number) => {
-    if (from === to) return
     const order = [...programme]
     order.splice(to, 0, ...order.splice(from, 1))
     const changed = order.flatMap((a, i) => (a.fromDate === programme[i]!.fromDate ? [] : [{ a, day: programme[i]!.fromDate }]))

@@ -13,7 +13,8 @@ import type { Unit } from '../../members/model'
 import { buttonPrimary, buttonSecondary, field } from '../AuthScreen'
 import { fill, quantityField, useQuantity } from './format'
 import { card, MEASURE_KEYS, unitNames } from './labels'
-import { LateWarning, LoanRow, useDay, useOperation } from './LoanPanel'
+import { useDay } from '../../layout/action'
+import { LateWarning, LoanRow, useOperation } from './LoanPanel'
 
 type Run = (action: () => Promise<unknown>) => Promise<boolean>
 
@@ -326,7 +327,7 @@ function AnswerForm({ need, units, items, uid, busy, run }: {
 }
 
 /** What still needs this person's attention: requests to answer and offers to accept. */
-export function useBorrowing(needs: Need[], loans: Loan[], units: Unit[]) {
+function useBorrowing(needs: Need[], loans: Loan[], units: Unit[]) {
   const { session } = useAuth()
   if (session.status !== 'active') return { mine: [], ours: [], others: [], answerers: () => [] as Unit[], waiting: 0 }
   const manager = isManager(session)

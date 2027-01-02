@@ -37,7 +37,7 @@ export function readEntry(value: unknown): Entry {
   }
 }
 
-export type Tally = Record<Status, number>
+type Tally = Record<Status, number>
 
 export function tally(entries: Iterable<Entry>): Tally {
   const count: Tally = { present: 0, absent: 0, late: 0, excused: 0, unmarked: 0 }
@@ -53,7 +53,7 @@ export function rate(count: Tally): number | null {
 }
 
 /** Only finished sheets count in statistics. */
-export const finalized = (sheets: Sheet[]) => sheets.filter((s) => s.state === 'finalized')
+const finalized = (sheets: Sheet[]) => sheets.filter((s) => s.state === 'finalized')
 export const sheetsRate = (sheets: Sheet[]) => rate(tally(finalized(sheets).flatMap((s) => Object.values(s.records))))
 export const memberEntries = (sheets: Sheet[], memberId: string) =>
   finalized(sheets).flatMap((s) => (s.records[memberId] ? [{ sheet: s, entry: s.records[memberId] }] : []))

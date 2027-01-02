@@ -123,7 +123,7 @@ export function summarize(documents: Documents) {
   return [...counts].sort(([a], [b]) => a.localeCompare(b))
 }
 
-export interface Target {
+interface Target {
   /** http://127.0.0.1:8080 for the emulator, https://firestore.googleapis.com for a real project. */
   host: string
   project: string

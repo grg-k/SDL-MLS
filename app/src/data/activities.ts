@@ -110,6 +110,8 @@ export function createActivity({ id, fromDate, toDate, ...rest }: Activity) {
 
 const change = (id: string, fields: object) => updateDoc(doc(db, path, id), { ...fields, updatedAt: serverTimestamp() })
 // Array operations, so two leaders editing one list do not overwrite each other.
+/** A new material line's key. */
+export const newLineKey = () => newActivityId().slice(0, 8)
 export const addLine = (id: string, line: Line) => change(id, { lines: arrayUnion(line) })
 export const removeLine = (id: string, line: Line) => change(id, { lines: arrayRemove(line) })
 export const setActivityState = (id: string, state: State) => change(id, { state })

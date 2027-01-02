@@ -2,7 +2,7 @@
 
 Private web app for the leaders of one scout group, in French and English. There are no parent accounts, payments or automatic e-mails.
 
-**Status:** runs on local emulators with fictional data. Nothing is deployed and no Firebase project exists. The current code is on branch `ux-friendly`; `main` is behind it.
+**Status:** runs on local emulators with fictional data. Nothing is deployed and no Firebase project exists.
 
 ## What it does
 
@@ -10,10 +10,12 @@ Private web app for the leaders of one scout group, in French and English. There
 |---|---|
 | Home | News, what is on now, month calendar, responsibilities, figures, quick actions, Field Mode |
 | Members | Lists by branche or sizaine / patrouille / équipe, profiles, transfers, leader notes, CSV import and export |
+| Réunions | Trimestre programme, objectives, and each meeting's file: timing, games, material |
 | Attendance | One sheet per meeting, history and rates |
 | Progression | Milestones and badges per member |
 | Activities and camps | Programme, materials, budget (USD and LBP kept apart), menu, participants, documents (Drive links), tasks, bilan, templates |
 | Equipment | Stock, reservations, loans between Unités, returns, stock checks, history |
+| Treasury and library | Placeholders, not built yet |
 | Calendar and announcements | Shared calendar; signed announcements sent to chiefs, Unités or CPs |
 | Unités | Unités and sous-unités, their chiefs, CPs and members, and account access |
 | Admin (`/admin`) | For the platform owner: accounts, home page, appearance, menu, images, lists, activity types, data and backups, version history |

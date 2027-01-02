@@ -8,14 +8,16 @@ import { saveMeetingFile, watchPlan, watchPlay, type Game, type Plan, type Play,
 import { useI18n } from '../../i18n/i18n'
 import { Failure, Loading } from '../../layout/States'
 import { buttonPrimary, buttonSecondary, field } from '../AuthScreen'
-import { Refusal, useAction, useDay } from '../inventory/LoanPanel'
+import { Refusal, useAction, useDay } from '../../layout/action'
 import { PageTitle } from '../Page'
 import { Rows, type Column } from './Rows'
 import { AimSelect } from './AimSelect'
 import { leadsActivity } from '../events/shared'
 import { Prose } from './Prose'
-import { entries, GameMaterial } from './GameMaterial'
-import { addMaterial, Materials, type NewLine } from '../events/Materials'
+import { GameMaterial } from './GameMaterial'
+import { entries, gameMaterial } from './material'
+import { addMaterial, type NewLine } from '../events/MaterialForms'
+import { Materials } from '../events/Materials'
 
 const STEP: Column<Step>[] = [{ key: 'time', label: 'fileTime', type: 'time' }, { key: 'what', label: 'fileWhat' }]
 const GAME: Column<Game>[] = [
@@ -26,14 +28,6 @@ const GAME: Column<Game>[] = [
   { key: 'rules', label: 'fileRules', long: true },
   { key: 'material', label: 'fileMaterial', long: true },
 ]
-/** What the games need, one entry per line or comma: "2 cordes", "- ballon". */
-const gameMaterial = (games: Game[]) =>
-  games.flatMap((g) =>
-    entries(g.material).flatMap((text) => {
-      const [, count, what = ''] = /^(\d+\s*[x×]?\s+)?(.*)$/.exec(text) ?? []
-      return what ? [{ what, quantity: parseInt(count ?? '1', 10), game: g.title }] : []
-    }),
-  )
 const Part = ({ title, children, className = '' }: { title: string; children: ReactNode; className?: string }) => (
   <section className={`border-t border-line pt-4 ${className}`}>
     <h2 className="section-title mb-2">{title}</h2>
